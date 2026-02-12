@@ -381,10 +381,11 @@ export default function LandingPage({ onLogin, onRegister }) {
       <footer className="px-5 py-8 pb-28 md:pb-8 border-t border-white/5 bg-[#050810]">
         <div className="max-w-md mx-auto text-center">
           <div className="flex items-center justify-center gap-2 mb-3">
-            <div className="w-7 h-7 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-lg flex items-center justify-center">
-              <Wallet className="w-4 h-4 text-white" />
-            </div>
-            <span className="text-base font-bold text-white">DT Orbit</span>
+            <img 
+              src="/assets/logo.png" 
+              alt="DT Orbit" 
+              className="h-8 w-auto"
+            />
           </div>
           <p className="text-slate-600 text-xs mb-4">Secure P2P USDT Exchange</p>
           <div className="flex items-center justify-center gap-4 text-xs text-slate-700">
