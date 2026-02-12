@@ -1392,16 +1392,21 @@ async function initializeAdmin() {
   
   try {
     await connectDB();
-    const adminExists = await User.findOne({ email: 'admin@dtorbit.com' });
+    let admin = await User.findOne({ email: 'admin@dtorbit.com' });
     
-    if (!adminExists) {
-      await User.create({
+    if (!admin) {
+      admin = await User.create({
         email: 'admin@dtorbit.com',
         password: 'ChangeMe123!',
         role: 'admin',
         forcePasswordChange: true
       });
       console.log('Default admin user created');
+    } else if (admin.role !== 'admin') {
+      // Ensure the user is admin
+      admin.role = 'admin';
+      await admin.save();
+      console.log('Admin role ensured');
     }
     
     adminInitialized = true;
