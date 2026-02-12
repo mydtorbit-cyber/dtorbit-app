@@ -292,8 +292,6 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Bulk user import from CSV"
-    - "Migration statistics API"
     - "Signup with referral code validation"
     - "Deposit fee calculation (1.5 USDT for < 500 USDT)"
     - "Referral commission on deposit approval"
@@ -303,6 +301,7 @@ test_plan:
   test_priority: "high_first"
   completed_features:
     - "Deposit System Network Control" # All network control tests passed
+    - "Bulk User Migration System" # All migration tests passed
 
 agent_communication:
   - agent: "main"
