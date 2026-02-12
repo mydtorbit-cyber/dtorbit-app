@@ -217,6 +217,30 @@ backend:
         agent: "testing"
         comment: "Admin can successfully enable/disable TRC20 and BEP20 networks via PUT /api/admin/settings. Settings are properly saved and verified. All tests passed."
 
+  - task: "Bulk user import from CSV"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/admin/bulk-import accepts CSV file with user data, only imports approved users, generates temp passwords, sets forcePasswordChange=true, creates wallets, sends welcome emails via Resend"
+
+  - task: "Migration statistics API"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/migration/stats returns totalMigrated, pendingPasswordChange, completedMigration, and byStatus breakdown for migrated users"
+
 frontend:
   - task: "Signup form with referral code field"
     implemented: true
