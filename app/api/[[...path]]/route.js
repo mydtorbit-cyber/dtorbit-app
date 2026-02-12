@@ -1841,6 +1841,9 @@ export async function GET(request, { params }) {
       return handleGetAdminLogs(request);
     } else if (path === 'admin/users') {
       return handleGetAdminUsers(request);
+    } else if (path.startsWith('admin/user/') && path.endsWith('/transactions')) {
+      const userId = path.split('/')[2];
+      return handleGetUserTransactions(request, userId);
     }
 
     return NextResponse.json(
