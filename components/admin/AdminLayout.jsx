@@ -8,7 +8,7 @@ import {
   LayoutDashboard, Users, ArrowDownCircle, ArrowUpCircle, 
   Gift, Percent, Wallet, Shield, Settings, 
   ChevronLeft, ChevronRight, LogOut, Bell, Menu, X,
-  User, RefreshCw, Plus, Home, MoreHorizontal, Activity
+  User, RefreshCw, Plus, Home, MoreHorizontal, Activity, UserPlus
 } from 'lucide-react';
 import { toast } from 'sonner';
 
