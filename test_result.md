@@ -269,6 +269,8 @@ test_plan:
   stuck_tasks: []
   test_all: true
   test_priority: "high_first"
+  completed_features:
+    - "Deposit System Network Control" # All network control tests passed
 
 agent_communication:
   - agent: "main"
