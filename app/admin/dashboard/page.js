@@ -207,8 +207,14 @@ function AdminDashboardContent() {
         );
       
       default:
-        return <DashboardStats stats={stats} />;
+        return <DashboardStats stats={stats} onNavigate={setActiveTab} />;
     }
+  };
+
+  const handleRefresh = () => {
+    fetchStats();
+    fetchSettings();
+    toast.success('Data refreshed');
   };
 
   return (
@@ -216,6 +222,8 @@ function AdminDashboardContent() {
       activeTab={activeTab} 
       onTabChange={setActiveTab} 
       adminUser={adminUser}
+      stats={stats}
+      onRefresh={handleRefresh}
     >
       {renderContent()}
     </AdminLayout>
