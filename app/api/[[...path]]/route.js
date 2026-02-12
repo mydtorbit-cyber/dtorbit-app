@@ -789,7 +789,7 @@ async function handleApproveDeposit(request, transactionId) {
       );
     }
 
-    // Update wallet balance
+    // Update wallet balance - Credit INR amount
     const wallet = await Wallet.findOne({ userId: transaction.userId });
     if (!wallet) {
       return NextResponse.json(
@@ -798,8 +798,9 @@ async function handleApproveDeposit(request, transactionId) {
       );
     }
 
-    wallet.totalBalance += transaction.amount;
-    wallet.availableBalance += transaction.amount;
+    // Credit INR amount (USDT × Conversion Rate)
+    wallet.inrTotalBalance += transaction.inrAmount;
+    wallet.inrAvailableBalance += transaction.inrAmount;
     wallet.updatedAt = new Date();
     await wallet.save();
 
@@ -813,7 +814,9 @@ async function handleApproveDeposit(request, transactionId) {
 
     await logAdminAction(admin.id, 'APPROVE_DEPOSIT', {
       transactionId: transaction.transactionId,
-      amount: transaction.amount,
+      usdtAmount: transaction.usdtAmount,
+      conversionRate: transaction.conversionRate,
+      inrAmount: transaction.inrAmount,
       userId: transaction.userId
     }, transactionId);
 
