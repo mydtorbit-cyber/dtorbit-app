@@ -138,6 +138,28 @@ export default function DepositPage({ onSuccess }) {
     );
   }
 
+  // Deposits Unavailable State
+  if (!anyNetworkEnabled) {
+    return (
+      <div className="space-y-4 md:space-y-6">
+        <Card className="bg-red-500/10 border-red-500/30">
+          <CardContent className="py-12">
+            <div className="flex flex-col items-center text-center">
+              <div className="p-4 bg-red-500/20 rounded-full mb-4">
+                <Ban className="w-12 h-12 text-red-400" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Deposits Temporarily Unavailable</h2>
+              <p className="text-red-400/70 text-sm max-w-md">
+                All deposit networks are currently disabled by the administrator. 
+                Please check back later or contact support for assistance.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // Success State
   if (submitted && submittedData) {
     return (
