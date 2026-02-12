@@ -140,6 +140,18 @@ function AdminDashboardContent() {
   const [trc20Wallet, setTrc20Wallet] = useState('');
   const [bep20Wallet, setBep20Wallet] = useState('');
 
+  // Referral Settings state
+  const [referralEnabled, setReferralEnabled] = useState(true);
+  const [referralCommissionType, setReferralCommissionType] = useState('percentage');
+  const [referralCommissionValue, setReferralCommissionValue] = useState('5');
+  const [referralMinWithdrawal, setReferralMinWithdrawal] = useState('100');
+
+  // Deposit Fee Settings state
+  const [depositFeeEnabled, setDepositFeeEnabled] = useState(true);
+  const [depositFeeThreshold, setDepositFeeThreshold] = useState('500');
+  const [depositFeeAmount, setDepositFeeAmount] = useState('1.5');
+  const [depositMinAmount, setDepositMinAmount] = useState('2');
+
   // Approval dialog state
   const [approvalNote, setApprovalNote] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
