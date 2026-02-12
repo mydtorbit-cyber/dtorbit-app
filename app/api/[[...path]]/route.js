@@ -1282,24 +1282,22 @@ export async function POST(request, { params }) {
       return handleLogin(request);
     } else if (path === 'auth/change-password') {
       return handleChangePassword(request);
+    } else if (path === 'admin/login') {
+      return handleAdminLogin(request);
     } else if (path === 'deposit') {
       return handleCreateDeposit(request);
     } else if (path === 'withdrawal') {
       return handleCreateWithdrawal(request);
     } else if (path === 'payout-methods') {
       return handleCreatePayoutMethod(request);
-    } else if (path.startsWith('admin/deposit/') && path.endsWith('/approve')) {
-      const transactionId = path.split('/')[2];
-      return handleApproveDeposit(request, transactionId);
-    } else if (path.startsWith('admin/deposit/') && path.endsWith('/reject')) {
-      const transactionId = path.split('/')[2];
-      return handleRejectDeposit(request, transactionId);
-    } else if (path.startsWith('admin/withdrawal/') && path.endsWith('/approve')) {
-      const transactionId = path.split('/')[2];
-      return handleApproveWithdrawal(request, transactionId);
-    } else if (path.startsWith('admin/withdrawal/') && path.endsWith('/reject')) {
-      const transactionId = path.split('/')[2];
-      return handleRejectWithdrawal(request, transactionId);
+    } else if (path === 'admin/deposit/approve') {
+      return handleApproveDeposit(request);
+    } else if (path === 'admin/deposit/reject') {
+      return handleRejectDeposit(request);
+    } else if (path === 'admin/withdrawal/approve') {
+      return handleApproveWithdrawal(request);
+    } else if (path === 'admin/withdrawal/reject') {
+      return handleRejectWithdrawal(request);
     }
 
     return NextResponse.json(
