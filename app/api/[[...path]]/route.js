@@ -377,6 +377,10 @@ async function handleGetMe(request) {
         id: dbUser._id,
         email: dbUser.email,
         role: dbUser.role,
+        referralCode: dbUser.referralCode,
+        referralBalance: dbUser.referralBalance || 0,
+        totalReferralEarnings: dbUser.totalReferralEarnings || 0,
+        referralCount: dbUser.referralCount || 0,
         forcePasswordChange: dbUser.forcePasswordChange
       }
     });
@@ -385,6 +389,139 @@ async function handleGetMe(request) {
     return NextResponse.json(
       { error: 'Unauthorized' },
       { status: 401 }
+    );
+  }
+}
+
+// ============= REFERRAL ROUTES =============
+
+async function handleGetReferralData(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    
+    const dbUser = await User.findById(user.id);
+    if (!dbUser) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Get referral history
+    const referralTransactions = await Transaction.find({
+      userId: user.id,
+      type: { $in: ['referral_bonus', 'referral_withdrawal'] }
+    })
+      .populate('sourceUserId', 'email')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    // Get referred users count
+    const referredUsers = await User.countDocuments({ referredBy: user.id });
+
+    // Get settings for referral info
+    const settings = await Settings.findOne();
+    const referralSettings = settings?.referral || {
+      enabled: true,
+      commissionType: 'percentage',
+      commissionValue: 5,
+      minWithdrawal: 100
+    };
+
+    return NextResponse.json({
+      success: true,
+      referral: {
+        code: dbUser.referralCode,
+        balance: dbUser.referralBalance || 0,
+        totalEarnings: dbUser.totalReferralEarnings || 0,
+        referredUsers: referredUsers,
+        transactions: referralTransactions,
+        settings: {
+          enabled: referralSettings.enabled,
+          commissionType: referralSettings.commissionType,
+          commissionValue: referralSettings.commissionValue,
+          minWithdrawal: referralSettings.minWithdrawal
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get referral data error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch referral data' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleCreateReferralWithdrawal(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    const body = await request.json();
+    const { amount } = body;
+
+    const dbUser = await User.findById(user.id);
+    if (!dbUser) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Get settings for min withdrawal
+    const settings = await Settings.findOne();
+    const minWithdrawal = settings?.referral?.minWithdrawal || 100;
+
+    // Validation
+    if (!amount || amount <= 0) {
+      return NextResponse.json(
+        { error: 'Invalid amount' },
+        { status: 400 }
+      );
+    }
+
+    if (amount < minWithdrawal) {
+      return NextResponse.json(
+        { error: `Minimum referral withdrawal is ₹${minWithdrawal}` },
+        { status: 400 }
+      );
+    }
+
+    if (amount > dbUser.referralBalance) {
+      return NextResponse.json(
+        { error: 'Insufficient referral balance' },
+        { status: 400 }
+      );
+    }
+
+    // Deduct from referral balance
+    dbUser.referralBalance -= amount;
+    await dbUser.save();
+
+    // Create referral withdrawal transaction
+    const transaction = await Transaction.create({
+      transactionId: generateTransactionId('refwithdraw'),
+      userId: user.id,
+      type: 'referral_withdrawal',
+      inrAmount: amount,
+      status: 'pending'
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Referral withdrawal request submitted',
+      transaction: {
+        transactionId: transaction.transactionId,
+        amount: transaction.inrAmount,
+        status: transaction.status
+      }
+    });
+  } catch (error) {
+    console.error('Create referral withdrawal error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to create withdrawal' },
+      { status: 500 }
     );
   }
 }
