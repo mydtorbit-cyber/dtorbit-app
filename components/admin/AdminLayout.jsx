@@ -8,25 +8,25 @@ import {
   LayoutDashboard, Users, ArrowDownCircle, ArrowUpCircle, 
   Gift, Percent, Wallet, Mail, Shield, Settings, 
   ChevronLeft, ChevronRight, LogOut, Bell, Menu,
-  User, Activity, FileText, TrendingUp
+  User, Activity, FileText, TrendingUp, RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const menuItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/admin/dashboard' },
-  { id: 'users', label: 'Users', icon: Users, path: '/admin/dashboard?tab=users' },
-  { id: 'deposits', label: 'Deposits', icon: ArrowDownCircle, path: '/admin/dashboard?tab=deposits' },
-  { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpCircle, path: '/admin/dashboard?tab=withdrawals' },
-  { id: 'referral', label: 'Referral System', icon: Gift, path: '/admin/dashboard?tab=referral' },
-  { id: 'fees', label: 'Fee Settings', icon: Percent, path: '/admin/dashboard?tab=fees' },
-  { id: 'wallets', label: 'Wallet Addresses', icon: Wallet, path: '/admin/dashboard?tab=wallets' },
-  { id: 'email', label: 'Email Settings', icon: Mail, path: '/admin/dashboard?tab=email' },
-  { id: 'reports', label: 'Reports', icon: TrendingUp, path: '/admin/dashboard?tab=reports' },
-  { id: 'logs', label: 'Security Logs', icon: Shield, path: '/admin/dashboard?tab=logs' },
-  { id: 'settings', label: 'System Settings', icon: Settings, path: '/admin/dashboard?tab=settings' },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'users', label: 'Users', icon: Users },
+  { id: 'deposits', label: 'Deposits', icon: ArrowDownCircle, badgeKey: 'pendingDeposits' },
+  { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpCircle, badgeKey: 'pendingWithdrawals' },
+  { id: 'referral', label: 'Referral System', icon: Gift },
+  { id: 'fees', label: 'Fee Settings', icon: Percent },
+  { id: 'wallets', label: 'Wallet Addresses', icon: Wallet },
+  { id: 'email', label: 'Email Settings', icon: Mail },
+  { id: 'reports', label: 'Reports', icon: TrendingUp },
+  { id: 'logs', label: 'Security Logs', icon: Shield },
+  { id: 'settings', label: 'System Settings', icon: Settings },
 ];
 
-export default function AdminLayout({ children, activeTab, onTabChange, adminUser }) {
+export default function AdminLayout({ children, activeTab, onTabChange, adminUser, stats, onRefresh }) {
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -42,6 +42,11 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
       onTabChange(item.id);
     }
     setMobileMenuOpen(false);
+  };
+
+  const getBadgeCount = (badgeKey) => {
+    if (!stats || !badgeKey) return 0;
+    return stats[badgeKey] || 0;
   };
 
   return (
@@ -89,12 +94,13 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
+            const badgeCount = getBadgeCount(item.badgeKey);
             return (
               <button
                 key={item.id}
                 onClick={() => handleMenuClick(item)}
                 className={`
-                  w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200
+                  w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 relative
                   ${isActive 
                     ? 'bg-gradient-to-r from-orange-500/20 to-red-500/20 text-orange-400 border border-orange-500/30' 
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
@@ -103,9 +109,25 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
                 `}
                 title={collapsed ? item.label : undefined}
               >
-                <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-orange-400' : ''}`} />
+                <div className="relative">
+                  <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-orange-400' : ''}`} />
+                  {/* Badge for collapsed state */}
+                  {collapsed && badgeCount > 0 && (
+                    <span className="absolute -top-2 -right-2 w-4 h-4 bg-red-500 rounded-full text-[10px] text-white flex items-center justify-center font-bold">
+                      {badgeCount > 9 ? '9+' : badgeCount}
+                    </span>
+                  )}
+                </div>
                 {!collapsed && (
-                  <span className="text-sm font-medium truncate">{item.label}</span>
+                  <>
+                    <span className="text-sm font-medium truncate flex-1 text-left">{item.label}</span>
+                    {/* Badge for expanded state */}
+                    {badgeCount > 0 && (
+                      <span className="px-2 py-0.5 bg-red-500 rounded-full text-xs text-white font-bold animate-pulse">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </>
                 )}
               </button>
             );
@@ -148,10 +170,23 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Refresh Button */}
+            {onRefresh && (
+              <button 
+                onClick={onRefresh}
+                className="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                title="Refresh Data"
+              >
+                <RefreshCw className="w-5 h-5" />
+              </button>
+            )}
+
             {/* Notifications */}
             <button className="relative p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors">
               <Bell className="w-5 h-5" />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-orange-500 rounded-full"></span>
+              {((stats?.pendingDeposits || 0) + (stats?.pendingWithdrawals || 0)) > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+              )}
             </button>
 
             {/* Admin Profile Dropdown */}
