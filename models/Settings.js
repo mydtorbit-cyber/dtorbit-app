@@ -29,6 +29,45 @@ const settingsSchema = new mongoose.Schema({
       default: ''
     }
   },
+  // Deposit Fee Settings
+  depositFee: {
+    enabled: {
+      type: Boolean,
+      default: true
+    },
+    threshold: {
+      type: Number,
+      default: 500  // USDT threshold
+    },
+    feeAmount: {
+      type: Number,
+      default: 1.5  // USDT fee for deposits below threshold
+    },
+    minDeposit: {
+      type: Number,
+      default: 2  // Minimum USDT deposit (must be > fee)
+    }
+  },
+  // Referral System Settings
+  referral: {
+    enabled: {
+      type: Boolean,
+      default: true
+    },
+    commissionType: {
+      type: String,
+      enum: ['percentage', 'fixed'],
+      default: 'percentage'
+    },
+    commissionValue: {
+      type: Number,
+      default: 5  // 5% or ₹5 based on type
+    },
+    minWithdrawal: {
+      type: Number,
+      default: 100  // Minimum INR to withdraw referral balance
+    }
+  },
   updatedAt: {
     type: Date,
     default: Date.now
