@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import LandingPage from '@/components/LandingPage';
 import AuthScreen from '@/components/AuthScreen';
 import ChangePasswordScreen from '@/components/ChangePasswordScreen';
 import Sidebar from '@/components/Sidebar';
