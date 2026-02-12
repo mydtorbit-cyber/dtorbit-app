@@ -142,7 +142,7 @@ function AdminDashboardContent() {
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <DashboardStats stats={stats} />;
+        return <DashboardStats stats={stats} onNavigate={setActiveTab} />;
       
       case 'users':
         return <UserManagement getAuthHeaders={getAuthHeaders} />;
