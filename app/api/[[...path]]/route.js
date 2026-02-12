@@ -1473,40 +1473,54 @@ async function handleRejectWithdrawal(request) {
       );
     }
 
-    const transaction = await Transaction.findById(transactionId);
-    if (!transaction || transaction.type !== 'withdrawal') {
-      return NextResponse.json(
-        { error: 'Withdrawal transaction not found' },
-        { status: 404 }
-      );
-    }
+    // CRITICAL: Atomic update to prevent double processing
+    const transaction = await Transaction.findOneAndUpdate(
+      { 
+        _id: transactionId, 
+        type: 'withdrawal',
+        status: 'pending'
+      },
+      { 
+        $set: { 
+          status: 'rejected',
+          rejectionReason,
+          processedBy: admin.id,
+          processedAt: new Date(),
+          updatedAt: new Date()
+        }
+      },
+      { new: true }
+    );
 
-    if (transaction.status !== 'pending') {
+    if (!transaction) {
+      const existingTx = await Transaction.findById(transactionId);
+      if (!existingTx) {
+        return NextResponse.json(
+          { error: 'Withdrawal transaction not found' },
+          { status: 404 }
+        );
+      }
       return NextResponse.json(
-        { error: 'Transaction already processed' },
+        { error: `Transaction already ${existingTx.status}. Cannot process again.` },
         { status: 400 }
       );
     }
 
-    // Return amount to available balance (INR)
-    const wallet = await Wallet.findOne({ userId: transaction.userId });
-    if (wallet) {
-      wallet.inrLockedBalance -= transaction.inrAmount;
-      wallet.inrAvailableBalance += transaction.inrAmount;
-      wallet.updatedAt = new Date();
-      await wallet.save();
-    }
-
-    transaction.status = 'rejected';
-    transaction.rejectionReason = rejectionReason;
-    transaction.processedBy = admin.id;
-    transaction.processedAt = new Date();
-    transaction.updatedAt = new Date();
-    await transaction.save();
+    // Return locked amount to available balance atomically
+    await Wallet.findOneAndUpdate(
+      { userId: transaction.userId },
+      { 
+        $inc: { 
+          inrLockedBalance: -transaction.inrAmount,
+          inrAvailableBalance: transaction.inrAmount
+        },
+        $set: { updatedAt: new Date() }
+      }
+    );
 
     await logAdminAction(admin.id, 'REJECT_WITHDRAWAL', {
       transactionId: transaction.transactionId,
-      amount: transaction.amount,
+      amount: transaction.inrAmount,
       userId: transaction.userId,
       rejectionReason
     }, transactionId);
