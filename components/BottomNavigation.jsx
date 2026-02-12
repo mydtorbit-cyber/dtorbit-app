@@ -1,6 +1,6 @@
 'use client';
 
-import { Home, Wallet, Download, Upload, User } from 'lucide-react';
+import { Home, Wallet, Download, Upload, User, Gift } from 'lucide-react';
 
 export default function BottomNavigation({ activeTab, setActiveTab, isAdmin }) {
   const menuItems = isAdmin ? [
@@ -10,8 +10,8 @@ export default function BottomNavigation({ activeTab, setActiveTab, isAdmin }) {
   ] : [
     { id: 'dashboard', icon: Home, label: 'Home' },
     { id: 'deposit', icon: Download, label: 'Deposit' },
-    { id: 'withdraw', icon: Upload, label: 'Withdraw' },
     { id: 'wallet', icon: Wallet, label: 'Wallet' },
+    { id: 'referral', icon: Gift, label: 'Referral' },
     { id: 'settings', icon: User, label: 'Profile' },
   ];
 
@@ -21,25 +21,28 @@ export default function BottomNavigation({ activeTab, setActiveTab, isAdmin }) {
         {menuItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
+          const isReferral = item.id === 'referral';
           return (
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center justify-center py-2 px-3 min-w-[60px] rounded-xl transition-all duration-200 ${
+              className={`flex flex-col items-center justify-center py-2 px-3 min-w-[56px] rounded-xl transition-all duration-200 ${
                 isActive
-                  ? 'text-cyan-400'
+                  ? isReferral ? 'text-purple-400' : 'text-cyan-400'
                   : 'text-slate-400 active:scale-95'
               }`}
             >
               <div className={`p-2 rounded-xl transition-all duration-200 ${
                 isActive 
-                  ? 'bg-cyan-500/20' 
+                  ? isReferral ? 'bg-purple-500/20' : 'bg-cyan-500/20' 
                   : ''
               }`}>
                 <Icon className={`w-5 h-5 transition-transform duration-200 ${isActive ? 'scale-110' : ''}`} />
               </div>
               <span className={`text-[10px] font-medium mt-1 transition-colors duration-200 ${
-                isActive ? 'text-cyan-400' : 'text-slate-500'
+                isActive 
+                  ? isReferral ? 'text-purple-400' : 'text-cyan-400' 
+                  : 'text-slate-500'
               }`}>
                 {item.label}
               </span>
