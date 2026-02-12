@@ -1561,9 +1561,17 @@ async function handleGetAdminLogs(request) {
     await connectDB();
     requireAdmin(request);
 
-    const logs = await AdminLog.find()
+    const url = new URL(request.url);
+    const actionFilter = url.searchParams.get('action');
+
+    let query = {};
+    if (actionFilter && actionFilter !== 'all') {
+      query.action = actionFilter;
+    }
+
+    const logs = await AdminLog.find(query)
       .populate('adminId', 'email')
-      .sort({ timestamp: -1 })
+      .sort({ createdAt: -1 })
       .limit(100);
 
     return NextResponse.json({
@@ -1574,6 +1582,228 @@ async function handleGetAdminLogs(request) {
     console.error('Get logs error:', error);
     return NextResponse.json(
       { error: error.message || 'Failed to fetch logs' },
+      { status: 500 }
+    );
+  }
+}
+
+// Get all users for admin
+async function handleGetAdminUsers(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const users = await User.find({ role: 'user' })
+      .select('email referralCode referredBy referralBalance totalReferralEarnings createdAt status')
+      .sort({ createdAt: -1 });
+
+    // Get wallet info for each user
+    const usersWithWallet = await Promise.all(users.map(async (user) => {
+      const wallet = await Wallet.findOne({ userId: user._id });
+      return {
+        ...user.toObject(),
+        wallet: wallet ? {
+          inrTotalBalance: wallet.inrTotalBalance,
+          inrAvailableBalance: wallet.inrAvailableBalance,
+          inrLockedBalance: wallet.inrLockedBalance
+        } : null
+      };
+    }));
+
+    return NextResponse.json({
+      success: true,
+      users: usersWithWallet
+    });
+  } catch (error) {
+    console.error('Get admin users error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch users' },
+      { status: 500 }
+    );
+  }
+}
+
+// Get user transactions for admin
+async function handleGetUserTransactions(request, userId) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const transactions = await Transaction.find({ userId })
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    return NextResponse.json({
+      success: true,
+      transactions
+    });
+  } catch (error) {
+    console.error('Get user transactions error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch transactions' },
+      { status: 500 }
+    );
+  }
+}
+
+// Admin user actions (add/deduct balance, block, etc.)
+async function handleAdminUserAction(request) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { userId, action, amount, reason } = body;
+
+    if (!userId || !action) {
+      return NextResponse.json(
+        { error: 'User ID and action are required' },
+        { status: 400 }
+      );
+    }
+
+    if (!reason || reason.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Reason is required for all admin actions' },
+        { status: 400 }
+      );
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const wallet = await Wallet.findOne({ userId });
+    if (!wallet && ['add_balance', 'deduct_balance', 'add_bonus'].includes(action)) {
+      return NextResponse.json(
+        { error: 'User wallet not found' },
+        { status: 404 }
+      );
+    }
+
+    let message = '';
+    const actionAmount = parseFloat(amount) || 0;
+
+    switch (action) {
+      case 'add_balance':
+        if (actionAmount <= 0) {
+          return NextResponse.json({ error: 'Amount must be positive' }, { status: 400 });
+        }
+        wallet.inrTotalBalance += actionAmount;
+        wallet.inrAvailableBalance += actionAmount;
+        await wallet.save();
+        
+        // Create admin credit transaction
+        await Transaction.create({
+          transactionId: `ADM${Date.now()}`,
+          userId: user._id,
+          type: 'admin_credit',
+          inrAmount: actionAmount,
+          status: 'completed',
+          adminNote: reason,
+          processedBy: admin.id,
+          processedAt: new Date()
+        });
+        
+        message = `Added ₹${actionAmount.toFixed(2)} to user balance`;
+        break;
+
+      case 'deduct_balance':
+        if (actionAmount <= 0) {
+          return NextResponse.json({ error: 'Amount must be positive' }, { status: 400 });
+        }
+        if (wallet.inrAvailableBalance < actionAmount) {
+          return NextResponse.json({ error: 'Insufficient available balance' }, { status: 400 });
+        }
+        wallet.inrTotalBalance -= actionAmount;
+        wallet.inrAvailableBalance -= actionAmount;
+        await wallet.save();
+        
+        await Transaction.create({
+          transactionId: `ADM${Date.now()}`,
+          userId: user._id,
+          type: 'admin_debit',
+          inrAmount: actionAmount,
+          status: 'completed',
+          adminNote: reason,
+          processedBy: admin.id,
+          processedAt: new Date()
+        });
+        
+        message = `Deducted ₹${actionAmount.toFixed(2)} from user balance`;
+        break;
+
+      case 'add_bonus':
+        if (actionAmount <= 0) {
+          return NextResponse.json({ error: 'Amount must be positive' }, { status: 400 });
+        }
+        wallet.inrTotalBalance += actionAmount;
+        wallet.inrAvailableBalance += actionAmount;
+        await wallet.save();
+        
+        await Transaction.create({
+          transactionId: `BNS${Date.now()}`,
+          userId: user._id,
+          type: 'bonus',
+          inrAmount: actionAmount,
+          status: 'completed',
+          adminNote: reason,
+          processedBy: admin.id,
+          processedAt: new Date()
+        });
+        
+        message = `Added ₹${actionAmount.toFixed(2)} bonus to user`;
+        break;
+
+      case 'adjust_referral':
+        user.referralBalance = (user.referralBalance || 0) + actionAmount;
+        if (user.referralBalance < 0) user.referralBalance = 0;
+        await user.save();
+        message = `Adjusted referral balance by ₹${actionAmount.toFixed(2)}`;
+        break;
+
+      case 'block_user':
+        user.status = 'blocked';
+        await user.save();
+        message = 'User blocked successfully';
+        break;
+
+      case 'unblock_user':
+        user.status = 'active';
+        await user.save();
+        message = 'User unblocked successfully';
+        break;
+
+      case 'reset_password':
+        user.password = 'TempPass123!';
+        user.forcePasswordChange = true;
+        await user.save();
+        message = 'Password reset to TempPass123! - User must change on next login';
+        break;
+
+      default:
+        return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    }
+
+    await logAdminAction(admin.id, 'USER_ACTION', {
+      userId: user._id,
+      userEmail: user.email,
+      action,
+      amount: actionAmount,
+      reason
+    });
+
+    return NextResponse.json({
+      success: true,
+      message
+    });
+  } catch (error) {
+    console.error('Admin user action error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Action failed' },
       { status: 500 }
     );
   }
