@@ -11,6 +11,19 @@ export default function PWAInstallPrompt() {
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
 
   useEffect(() => {
+    // SERVICE WORKER DISABLED FOR PRODUCTION STABILITY
+    // TODO: Re-enable after login flow is stable
+    
+    // Unregister any existing service workers
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const registration of registrations) {
+          registration.unregister();
+          console.log('[PWA] Unregistered service worker for stability');
+        }
+      });
+    }
+
     // Check if already installed
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
@@ -21,35 +34,10 @@ export default function PWAInstallPrompt() {
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     setIsIOS(isIOSDevice);
 
-    // Register service worker with error handling
-    if ('serviceWorker' in navigator && typeof window !== 'undefined') {
-      // Delay registration to not block initial page load
-      const registerSW = async () => {
-        try {
-          const registration = await navigator.serviceWorker.register('/sw.js', {
-            scope: '/',
-            updateViaCache: 'none' // Don't cache the SW itself
-          });
-          console.log('[PWA] SW registered:', registration.scope);
-          
-          // Check for updates
-          registration.addEventListener('updatefound', () => {
-            console.log('[PWA] New SW version found');
-          });
-        } catch (error) {
-          // SW registration failed - log but don't break the app
-          console.warn('[PWA] SW registration failed (non-critical):', error.message);
-          // App will continue to work without SW
-        }
-      };
-      
-      // Register after page load to improve initial performance
-      if (document.readyState === 'complete') {
-        registerSW();
-      } else {
-        window.addEventListener('load', registerSW);
-      }
-    }
+    // SERVICE WORKER REGISTRATION DISABLED
+    // if ('serviceWorker' in navigator && typeof window !== 'undefined') {
+    //   ... registration code disabled ...
+    // }
 
     // Listen for beforeinstallprompt
     const handleBeforeInstall = (e) => {
