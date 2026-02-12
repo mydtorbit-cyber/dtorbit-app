@@ -61,6 +61,17 @@ export default function AuthScreen({ onLoginSuccess, initialMode = 'login', onBa
         <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-gradient-to-br from-purple-500/10 to-pink-500/10 rounded-full blur-3xl -mb-32 -mr-32"></div>
       </div>
 
+      {/* Back Button - Only show if onBack is provided */}
+      {onBack && (
+        <button
+          onClick={onBack}
+          className="absolute top-4 left-4 z-20 flex items-center gap-2 text-slate-400 hover:text-white transition-colors p-2 rounded-xl hover:bg-slate-800/50"
+        >
+          <ArrowLeft className="w-5 h-5" />
+          <span className="hidden sm:inline">Back to Home</span>
+        </button>
+      )}
+
       <div className="w-full max-w-md relative z-10">
         {/* Logo Section */}
         <div className="text-center mb-8 animate-fadeIn">
