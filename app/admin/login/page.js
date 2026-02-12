@@ -93,9 +93,11 @@ export default function AdminLoginPage() {
         {/* Logo Section */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center mb-4">
-            <div className="bg-gradient-to-r from-red-500 to-orange-500 p-4 rounded-2xl shadow-lg shadow-red-500/30">
-              <Shield className="w-10 h-10 text-white" />
-            </div>
+            <img 
+              src="/assets/logo.png" 
+              alt="DT Orbit Admin" 
+              className="h-20 w-auto"
+            />
           </div>
           <h1 className="text-3xl font-bold text-white mb-2">
             Admin Panel
