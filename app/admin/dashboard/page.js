@@ -11,6 +11,7 @@ import DashboardStats from '@/components/admin/DashboardStats';
 import UserManagement from '@/components/admin/UserManagement';
 import TransactionManagement from '@/components/admin/TransactionManagement';
 import SecurityLogs from '@/components/admin/SecurityLogs';
+import BulkMigration from '@/components/admin/BulkMigration';
 import { 
   ReferralSettings, 
   FeeSettings, 
