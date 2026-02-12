@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+const DB_NAME = process.env.DB_NAME;
+
 const settingsSchema = new mongoose.Schema({
   usdtBuyRate: {
     type: Number,
@@ -19,7 +21,6 @@ const settingsSchema = new mongoose.Schema({
     type: Number,
     default: 10000
   },
-  // Wallet configuration with enable/disable
   wallets: {
     TRC20: {
       address: { type: String, default: '' },
@@ -30,69 +31,51 @@ const settingsSchema = new mongoose.Schema({
       enabled: { type: Boolean, default: true }
     }
   },
-  // Legacy field for backward compatibility
   walletAddresses: {
     TRC20: { type: String, default: '' },
     BEP20: { type: String, default: '' }
   },
-  // Deposit Fee Settings
+  isTrc20Enabled: { type: Boolean, default: true },
+  isBep20Enabled: { type: Boolean, default: true },
   depositFee: {
-    enabled: {
-      type: Boolean,
-      default: true
-    },
-    threshold: {
-      type: Number,
-      default: 500  // USDT threshold
-    },
-    feeAmount: {
-      type: Number,
-      default: 1.5  // USDT fee for deposits below threshold
-    },
-    minDeposit: {
-      type: Number,
-      default: 2  // Minimum USDT deposit (must be > fee)
-    }
+    enabled: { type: Boolean, default: true },
+    threshold: { type: Number, default: 500 },
+    feeAmount: { type: Number, default: 1.5 },
+    minDeposit: { type: Number, default: 2 }
   },
-  // Referral System Settings
   referral: {
-    enabled: {
-      type: Boolean,
-      default: true
-    },
-    commissionType: {
-      type: String,
-      enum: ['percentage', 'fixed'],
-      default: 'percentage'
-    },
-    commissionValue: {
-      type: Number,
-      default: 5  // 5% or ₹5 based on type
-    },
-    minWithdrawal: {
-      type: Number,
-      default: 100  // Minimum INR to withdraw referral balance
-    }
+    enabled: { type: Boolean, default: true },
+    commissionType: { type: String, enum: ['percentage', 'fixed'], default: 'percentage' },
+    commissionValue: { type: Number, default: 5 },
+    minWithdrawal: { type: Number, default: 100 }
   },
-  // Support Contact Settings
   support: {
-    telegramUsername: {
-      type: String,
-      default: ''  // e.g., "dtorbit_support" (without @)
-    },
-    email: {
-      type: String,
-      default: ''
+    telegramUsername: { type: String, default: '' },
+    email: { type: String, default: '' }
+  },
+  updatedAt: { type: Date, default: Date.now },
+  updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+});
+
+function getSettingsModel() {
+  if (mongoose.connection.readyState === 1 && DB_NAME) {
+    try {
+      const db = mongoose.connection.useDb(DB_NAME, { useCache: true });
+      return db.models.Settings || db.model('Settings', settingsSchema);
+    } catch (e) {}
+  }
+  return mongoose.models.Settings || mongoose.model('Settings', settingsSchema);
+}
+
+const Settings = new Proxy({}, {
+  get(target, prop) {
+    const model = getSettingsModel();
+    const value = model[prop];
+    if (typeof value === 'function') {
+      return value.bind(model);
     }
-  },
-  updatedAt: {
-    type: Date,
-    default: Date.now
-  },
-  updatedBy: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    return value;
   }
 });
 
-export default mongoose.models.Settings || mongoose.model('Settings', settingsSchema);
+export default Settings;
