@@ -21,15 +21,34 @@ export default function PWAInstallPrompt() {
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     setIsIOS(isIOSDevice);
 
-    // Register service worker
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js')
-        .then((registration) => {
-          console.log('SW registered:', registration.scope);
-        })
-        .catch((error) => {
-          console.log('SW registration failed:', error);
-        });
+    // Register service worker with error handling
+    if ('serviceWorker' in navigator && typeof window !== 'undefined') {
+      // Delay registration to not block initial page load
+      const registerSW = async () => {
+        try {
+          const registration = await navigator.serviceWorker.register('/sw.js', {
+            scope: '/',
+            updateViaCache: 'none' // Don't cache the SW itself
+          });
+          console.log('[PWA] SW registered:', registration.scope);
+          
+          // Check for updates
+          registration.addEventListener('updatefound', () => {
+            console.log('[PWA] New SW version found');
+          });
+        } catch (error) {
+          // SW registration failed - log but don't break the app
+          console.warn('[PWA] SW registration failed (non-critical):', error.message);
+          // App will continue to work without SW
+        }
+      };
+      
+      // Register after page load to improve initial performance
+      if (document.readyState === 'complete') {
+        registerSW();
+      } else {
+        window.addEventListener('load', registerSW);
+      }
     }
 
     // Listen for beforeinstallprompt
