@@ -2398,6 +2398,8 @@ export async function POST(request, { params }) {
       return handleRejectWithdrawal(request);
     } else if (path === 'admin/user/action') {
       return handleAdminUserAction(request);
+    } else if (path === 'admin/bulk-import') {
+      return handleBulkImport(request);
     }
 
     return NextResponse.json(
