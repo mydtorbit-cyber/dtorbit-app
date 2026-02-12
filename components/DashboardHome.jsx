@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, TrendingUp, Lock, Clock, CheckCircle, XCircle, ArrowUpRight, ArrowDownRight, RefreshCw } from 'lucide-react';
+import { Wallet, TrendingUp, Lock, Clock, CheckCircle, XCircle, ArrowUpRight, ArrowDownRight, RefreshCw, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function DashboardHome() {
+export default function DashboardHome({ onNavigate }) {
   const [wallet, setWallet] = useState(null);
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +36,7 @@ export default function DashboardHome() {
       });
       if (txRes.ok) {
         const data = await txRes.json();
-        setRecentTransactions(data.transactions);
+        setRecentTransactions(data.transactions || []);
       }
       
       if (isRefresh) toast.success('Refreshed!');
@@ -50,16 +50,17 @@ export default function DashboardHome() {
 
   const getStatusBadge = (status) => {
     const configs = {
-      pending: { color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: Clock },
-      completed: { color: 'bg-green-500/10 text-green-400 border-green-500/20', icon: CheckCircle },
-      rejected: { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: XCircle }
+      pending: { color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: Clock, label: 'PENDING' },
+      completed: { color: 'bg-green-500/10 text-green-400 border-green-500/20', icon: CheckCircle, label: 'COMPLETED' },
+      approved: { color: 'bg-green-500/10 text-green-400 border-green-500/20', icon: CheckCircle, label: 'APPROVED' },
+      rejected: { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: XCircle, label: 'REJECTED' }
     };
     const config = configs[status] || configs.pending;
     const Icon = config.icon;
     return (
       <Badge className={`${config.color} border text-xs`}>
         <Icon className="w-3 h-3 mr-1" />
-        {status.toUpperCase()}
+        {config.label}
       </Badge>
     );
   };
@@ -70,6 +71,12 @@ export default function DashboardHome() {
       currency: 'INR',
       minimumFractionDigits: 2
     }).format(amount || 0);
+  };
+
+  const handleNavigate = (tab) => {
+    if (onNavigate) {
+      onNavigate(tab);
+    }
   };
 
   if (loading) {
@@ -143,6 +150,24 @@ export default function DashboardHome() {
         </CardContent>
       </Card>
 
+      {/* Quick Actions - Working Buttons */}
+      <div className="grid grid-cols-2 gap-3">
+        <button 
+          onClick={() => handleNavigate('deposit')}
+          className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 rounded-xl text-white font-semibold flex items-center justify-center gap-2 touch-target active:scale-95 transition-transform"
+        >
+          <ArrowDownRight className="w-5 h-5" />
+          Deposit USDT
+        </button>
+        <button 
+          onClick={() => handleNavigate('withdraw')}
+          className="bg-slate-800 border border-slate-700 p-4 rounded-xl text-white font-semibold flex items-center justify-center gap-2 touch-target active:scale-95 transition-transform"
+        >
+          <ArrowUpRight className="w-5 h-5" />
+          Withdraw INR
+        </button>
+      </div>
+
       {/* Recent Transactions */}
       <Card className="bg-slate-900/50 border-slate-800">
         <CardHeader className="pb-2">
@@ -151,7 +176,7 @@ export default function DashboardHome() {
             <button
               onClick={() => fetchData(true)}
               disabled={refreshing}
-              className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800 md:hidden"
+              className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -170,8 +195,8 @@ export default function DashboardHome() {
             <div className="space-y-3">
               {recentTransactions.map((tx) => (
                 <div 
-                  key={tx._id} 
-                  className="flex items-center justify-between p-3 md:p-4 bg-slate-800/50 rounded-xl border border-slate-700/50 card-hover"
+                  key={tx._id || tx.transactionId} 
+                  className="flex items-center justify-between p-3 md:p-4 bg-slate-800/50 rounded-xl border border-slate-700/50"
                 >
                   <div className="flex items-center gap-3">
                     <div className={`p-2.5 rounded-xl ${
@@ -190,7 +215,7 @@ export default function DashboardHome() {
                         {tx.type === 'deposit' ? 'Deposit' : 'Withdrawal'}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {new Date(tx.createdAt).toLocaleDateString('en-IN', {
+                        {tx.transactionId} • {new Date(tx.createdAt).toLocaleDateString('en-IN', {
                           day: 'numeric',
                           month: 'short',
                           hour: '2-digit',
@@ -204,8 +229,11 @@ export default function DashboardHome() {
                       tx.type === 'deposit' ? 'text-green-400' : 'text-red-400'
                     }`}>
                       {tx.type === 'deposit' ? '+' : '-'}
-                      {formatCurrency(tx.creditedInrAmount || tx.amount)}
+                      {formatCurrency(tx.inrAmount || tx.amount)}
                     </p>
+                    {tx.type === 'deposit' && tx.usdtAmount && (
+                      <p className="text-xs text-slate-500">{tx.usdtAmount} USDT</p>
+                    )}
                     <div className="mt-1">
                       {getStatusBadge(tx.status)}
                     </div>
@@ -214,26 +242,18 @@ export default function DashboardHome() {
               ))}
             </div>
           )}
+          
+          {/* View All Button */}
+          {recentTransactions.length > 0 && (
+            <button
+              onClick={() => handleNavigate('wallet')}
+              className="w-full mt-4 py-3 text-cyan-400 font-medium text-sm hover:bg-slate-800/50 rounded-xl transition-colors"
+            >
+              View All Transactions →
+            </button>
+          )}
         </CardContent>
       </Card>
-
-      {/* Quick Actions - Mobile only */}
-      <div className="grid grid-cols-2 gap-3 md:hidden">
-        <button 
-          onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'deposit' }))}
-          className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 rounded-xl text-white font-semibold flex items-center justify-center gap-2 touch-target"
-        >
-          <ArrowDownRight className="w-5 h-5" />
-          Deposit
-        </button>
-        <button 
-          onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'withdraw' }))}
-          className="bg-slate-800 border border-slate-700 p-4 rounded-xl text-white font-semibold flex items-center justify-center gap-2 touch-target"
-        >
-          <ArrowUpRight className="w-5 h-5" />
-          Withdraw
-        </button>
-      </div>
     </div>
   );
 }
