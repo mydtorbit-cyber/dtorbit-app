@@ -7,17 +7,17 @@ const walletSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
-  totalBalance: {
+  inrTotalBalance: {
     type: Number,
     default: 0,
     min: 0
   },
-  availableBalance: {
+  inrAvailableBalance: {
     type: Number,
     default: 0,
     min: 0
   },
-  lockedBalance: {
+  inrLockedBalance: {
     type: Number,
     default: 0,
     min: 0
