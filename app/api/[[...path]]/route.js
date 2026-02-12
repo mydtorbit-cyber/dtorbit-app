@@ -254,9 +254,9 @@ async function handleGetWallet(request) {
     return NextResponse.json({
       success: true,
       wallet: {
-        inrTotalBalance: wallet.inrTotalBalance,
-        inrAvailableBalance: wallet.inrAvailableBalance,
-        inrLockedBalance: wallet.inrLockedBalance
+        inr_total_balance: wallet.inrTotalBalance || 0,
+        inr_available_balance: wallet.inrAvailableBalance || 0,
+        inr_locked_balance: wallet.inrLockedBalance || 0
       }
     });
   } catch (error) {
