@@ -1298,27 +1298,38 @@ async function handleRejectDeposit(request) {
       );
     }
 
-    const transaction = await Transaction.findById(transactionId);
-    if (!transaction || transaction.type !== 'deposit') {
-      return NextResponse.json(
-        { error: 'Deposit transaction not found' },
-        { status: 404 }
-      );
-    }
+    // CRITICAL: Atomic update to prevent double processing
+    const transaction = await Transaction.findOneAndUpdate(
+      { 
+        _id: transactionId, 
+        type: 'deposit',
+        status: 'pending'
+      },
+      { 
+        $set: { 
+          status: 'rejected',
+          rejectionReason,
+          processedBy: admin.id,
+          processedAt: new Date(),
+          updatedAt: new Date()
+        }
+      },
+      { new: true }
+    );
 
-    if (transaction.status !== 'pending') {
+    if (!transaction) {
+      const existingTx = await Transaction.findById(transactionId);
+      if (!existingTx) {
+        return NextResponse.json(
+          { error: 'Deposit transaction not found' },
+          { status: 404 }
+        );
+      }
       return NextResponse.json(
-        { error: 'Transaction already processed' },
+        { error: `Transaction already ${existingTx.status}. Cannot process again.` },
         { status: 400 }
       );
     }
-
-    transaction.status = 'rejected';
-    transaction.rejectionReason = rejectionReason;
-    transaction.processedBy = admin.id;
-    transaction.processedAt = new Date();
-    transaction.updatedAt = new Date();
-    await transaction.save();
 
     await logAdminAction(admin.id, 'REJECT_DEPOSIT', {
       transactionId: transaction.transactionId,
