@@ -67,10 +67,11 @@ export default function LandingPage({ onLogin, onRegister }) {
         <header className="relative z-10 safe-area-top">
           <div className="flex items-center justify-between px-5 py-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                <Wallet className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-lg font-bold text-white tracking-tight">DT Orbit</span>
+              <img 
+                src="/assets/logo.png" 
+                alt="DT Orbit" 
+                className="h-9 w-auto"
+              />
             </div>
             <button 
               onClick={onLogin}
