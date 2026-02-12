@@ -4,6 +4,7 @@ DT Orbit Exchange P2P USDT Buy Platform - Backend API Tests
 Tests all backend functionality including authentication, settings, orders, and admin features.
 """
 
+import os
 import requests
 import json
 import time
@@ -11,7 +12,8 @@ import uuid
 from datetime import datetime
 
 # Configuration
-BASE_URL = "https://inrxchange.preview.emergentagent.com/api"
+# Use environment variable for BASE_URL
+BASE_URL = os.environ.get('NEXT_PUBLIC_BASE_URL', 'http://localhost:3000') + '/api'
 ADMIN_EMAIL = "admin@dtorbit.com"
 ADMIN_PASSWORD = "ChangeMe123!"
 NEW_ADMIN_PASSWORD = "NewSecurePassword123!"
