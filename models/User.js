@@ -32,6 +32,32 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Migration fields
+  isMigrated: {
+    type: Boolean,
+    default: false
+  },
+  migrationStatus: {
+    type: String,
+    enum: ['pending', 'email_sent', 'password_changed', 'active', null],
+    default: null
+  },
+  migratedAt: {
+    type: Date,
+    default: null
+  },
+  fullName: {
+    type: String,
+    default: ''
+  },
+  phone: {
+    type: String,
+    default: ''
+  },
+  telegramId: {
+    type: String,
+    default: ''
+  },
   // Referral System Fields
   referralCode: {
     type: String,
