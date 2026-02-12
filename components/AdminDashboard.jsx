@@ -9,8 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Clock, CheckCircle, XCircle, RefreshCw } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, RefreshCw, Gift, Users, Percent, IndianRupee } from 'lucide-react';
 import { toast } from 'sonner';
+import { Switch } from '@/components/ui/switch';
 
 export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -28,6 +29,18 @@ export default function AdminDashboard() {
   const [maxWithdrawal, setMaxWithdrawal] = useState('');
   const [trc20Wallet, setTrc20Wallet] = useState('');
   const [bep20Wallet, setBep20Wallet] = useState('');
+
+  // Referral Settings state
+  const [referralEnabled, setReferralEnabled] = useState(true);
+  const [referralCommissionType, setReferralCommissionType] = useState('percentage');
+  const [referralCommissionValue, setReferralCommissionValue] = useState('5');
+  const [referralMinWithdrawal, setReferralMinWithdrawal] = useState('100');
+
+  // Deposit Fee Settings state
+  const [depositFeeEnabled, setDepositFeeEnabled] = useState(true);
+  const [depositFeeThreshold, setDepositFeeThreshold] = useState('500');
+  const [depositFeeAmount, setDepositFeeAmount] = useState('1.5');
+  const [depositMinAmount, setDepositMinAmount] = useState('2');
 
   useEffect(() => {
     if (activeTab === 'dashboard') {
