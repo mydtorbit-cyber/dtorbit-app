@@ -1,0 +1,1239 @@
+import { NextResponse } from 'next/server';
+import connectDB from '@/lib/db';
+import User from '@/models/User';
+import Wallet from '@/models/Wallet';
+import Transaction from '@/models/Transaction';
+import PayoutMethod from '@/models/PayoutMethod';
+import Settings from '@/models/Settings';
+import AdminLog from '@/models/AdminLog';
+import { generateToken, requireAuth, requireAdmin } from '@/lib/auth';
+import { saveUploadedFile, validateFileUpload } from '@/lib/upload';
+
+// Helper to generate transaction ID
+function generateTransactionId(type) {
+  const timestamp = Date.now();
+  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+  const prefix = type === 'deposit' ? 'DEP' : 'WTH';
+  return `${prefix}${timestamp}${random}`;
+}
+
+// Helper to log admin actions
+async function logAdminAction(adminId, action, details = {}, transactionId = null) {
+  try {
+    await AdminLog.create({
+      adminId,
+      action,
+      details,
+      orderId: transactionId
+    });
+  } catch (error) {
+    console.error('Failed to log admin action:', error);
+  }
+}
+
+// ============= AUTH ROUTES =============
+
+async function handleSignup(request) {
+  try {
+    await connectDB();
+    const body = await request.json();
+    const { email, password } = body;
+
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'Email and password are required' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 8) {
+      return NextResponse.json(
+        { error: 'Password must be at least 8 characters long' },
+        { status: 400 }
+      );
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return NextResponse.json(
+        { error: 'User already exists' },
+        { status: 400 }
+      );
+    }
+
+    const user = await User.create({
+      email,
+      password,
+      role: 'user'
+    });
+
+    // Create wallet for new user
+    await Wallet.create({
+      userId: user._id,
+      totalBalance: 0,
+      availableBalance: 0,
+      lockedBalance: 0
+    });
+
+    const token = generateToken(user);
+
+    return NextResponse.json({
+      success: true,
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    console.error('Signup error:', error);
+    return NextResponse.json(
+      { error: 'Failed to create account' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleLogin(request) {
+  try {
+    await connectDB();
+    const body = await request.json();
+    const { email, password } = body;
+
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'Email and password are required' },
+        { status: 400 }
+      );
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Invalid credentials' },
+        { status: 401 }
+      );
+    }
+
+    const isValidPassword = await user.comparePassword(password);
+    if (!isValidPassword) {
+      return NextResponse.json(
+        { error: 'Invalid credentials' },
+        { status: 401 }
+      );
+    }
+
+    const token = generateToken(user);
+
+    return NextResponse.json({
+      success: true,
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        forcePasswordChange: user.forcePasswordChange
+      }
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    return NextResponse.json(
+      { error: 'Failed to login' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleChangePassword(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    const body = await request.json();
+    const { currentPassword, newPassword } = body;
+
+    if (!currentPassword || !newPassword) {
+      return NextResponse.json(
+        { error: 'Current and new password are required' },
+        { status: 400 }
+      );
+    }
+
+    if (newPassword.length < 8) {
+      return NextResponse.json(
+        { error: 'New password must be at least 8 characters long' },
+        { status: 400 }
+      );
+    }
+
+    const dbUser = await User.findById(user.id);
+    if (!dbUser) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    const isValidPassword = await dbUser.comparePassword(currentPassword);
+    if (!isValidPassword) {
+      return NextResponse.json(
+        { error: 'Current password is incorrect' },
+        { status: 401 }
+      );
+    }
+
+    dbUser.password = newPassword;
+    dbUser.forcePasswordChange = false;
+    await dbUser.save();
+
+    const newToken = generateToken(dbUser);
+
+    return NextResponse.json({
+      success: true,
+      token: newToken,
+      message: 'Password changed successfully'
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    return NextResponse.json(
+      { error: 'Failed to change password' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleGetMe(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    
+    const dbUser = await User.findById(user.id).select('-password');
+    if (!dbUser) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: dbUser._id,
+        email: dbUser.email,
+        role: dbUser.role,
+        forcePasswordChange: dbUser.forcePasswordChange
+      }
+    });
+  } catch (error) {
+    console.error('Get me error:', error);
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401 }
+    );
+  }
+}
+
+// ============= WALLET ROUTES =============
+
+async function handleGetWallet(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    let wallet = await Wallet.findOne({ userId: user.id });
+    
+    if (!wallet) {
+      wallet = await Wallet.create({
+        userId: user.id,
+        totalBalance: 0,
+        availableBalance: 0,
+        lockedBalance: 0
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      wallet: {
+        totalBalance: wallet.totalBalance,
+        availableBalance: wallet.availableBalance,
+        lockedBalance: wallet.lockedBalance
+      }
+    });
+  } catch (error) {
+    console.error('Get wallet error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch wallet' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= TRANSACTION ROUTES =============
+
+async function handleGetTransactions(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    const url = new URL(request.url);
+    const type = url.searchParams.get('type');
+    const status = url.searchParams.get('status');
+
+    let query = { userId: user.id };
+    if (type && type !== 'all') query.type = type;
+    if (status && status !== 'all') query.status = status;
+
+    const transactions = await Transaction.find(query)
+      .populate('payoutMethodId')
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    return NextResponse.json({
+      success: true,
+      transactions
+    });
+  } catch (error) {
+    console.error('Get transactions error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch transactions' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleGetRecentTransactions(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    const transactions = await Transaction.find({ userId: user.id })
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    return NextResponse.json({
+      success: true,
+      transactions
+    });
+  } catch (error) {
+    console.error('Get recent transactions error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch recent transactions' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= DEPOSIT ROUTES =============
+
+async function handleCreateDeposit(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    const formData = await request.formData();
+    const amount = parseFloat(formData.get('amount'));
+    const network = formData.get('network');
+    const transactionHash = formData.get('transactionHash');
+    const screenshot = formData.get('screenshot');
+
+    // Validation
+    if (!amount || amount <= 0) {
+      return NextResponse.json(
+        { error: 'Invalid amount' },
+        { status: 400 }
+      );
+    }
+
+    if (!network || !['TRC20', 'BEP20'].includes(network)) {
+      return NextResponse.json(
+        { error: 'Invalid network' },
+        { status: 400 }
+      );
+    }
+
+    if (!transactionHash || transactionHash.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Transaction hash is required' },
+        { status: 400 }
+      );
+    }
+
+    // Check for duplicate transaction hash
+    const existingTx = await Transaction.findOne({ transactionHash: transactionHash.trim() });
+    if (existingTx) {
+      return NextResponse.json(
+        { error: 'This transaction hash has already been submitted' },
+        { status: 400 }
+      );
+    }
+
+    // Get settings for wallet address
+    const settings = await Settings.findOne();
+    if (!settings) {
+      return NextResponse.json(
+        { error: 'System settings not configured' },
+        { status: 500 }
+      );
+    }
+
+    const walletAddress = settings.walletAddresses[network];
+    if (!walletAddress) {
+      return NextResponse.json(
+        { error: `${network} wallet address not configured` },
+        { status: 500 }
+      );
+    }
+
+    // Handle screenshot upload
+    let screenshotPath = null;
+    if (screenshot && screenshot.size > 0) {
+      const validation = validateFileUpload(screenshot);
+      if (!validation.valid) {
+        return NextResponse.json(
+          { error: validation.error },
+          { status: 400 }
+        );
+      }
+      screenshotPath = await saveUploadedFile(screenshot, 'screenshots');
+    }
+
+    // Create deposit transaction
+    const transaction = await Transaction.create({
+      transactionId: generateTransactionId('deposit'),
+      userId: user.id,
+      type: 'deposit',
+      amount,
+      status: 'pending',
+      network,
+      transactionHash: transactionHash.trim(),
+      screenshot: screenshotPath,
+      walletAddress
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Deposit request submitted successfully',
+      transaction: {
+        transactionId: transaction.transactionId,
+        amount: transaction.amount,
+        status: transaction.status,
+        network: transaction.network,
+        createdAt: transaction.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Create deposit error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to create deposit' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= WITHDRAWAL ROUTES =============
+
+async function handleCreateWithdrawal(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    const body = await request.json();
+    const { amount, payoutMethodId } = body;
+
+    // Validation
+    if (!amount || amount <= 0) {
+      return NextResponse.json(
+        { error: 'Invalid amount' },
+        { status: 400 }
+      );
+    }
+
+    if (!payoutMethodId) {
+      return NextResponse.json(
+        { error: 'Payout method is required' },
+        { status: 400 }
+      );
+    }
+
+    // Check payout method exists and belongs to user
+    const payoutMethod = await PayoutMethod.findOne({ _id: payoutMethodId, userId: user.id });
+    if (!payoutMethod) {
+      return NextResponse.json(
+        { error: 'Invalid payout method' },
+        { status: 400 }
+      );
+    }
+
+    // Get user wallet
+    const wallet = await Wallet.findOne({ userId: user.id });
+    if (!wallet) {
+      return NextResponse.json(
+        { error: 'Wallet not found' },
+        { status: 404 }
+      );
+    }
+
+    // Check if user has sufficient balance
+    if (wallet.availableBalance < amount) {
+      return NextResponse.json(
+        { error: 'Insufficient balance' },
+        { status: 400 }
+      );
+    }
+
+    // Get settings for min/max withdrawal limits
+    const settings = await Settings.findOne();
+    const minWithdrawal = settings?.minWithdrawal || 10;
+    const maxWithdrawal = settings?.maxWithdrawal || 10000;
+
+    if (amount < minWithdrawal) {
+      return NextResponse.json(
+        { error: `Minimum withdrawal amount is ${minWithdrawal} USDT` },
+        { status: 400 }
+      );
+    }
+
+    if (amount > maxWithdrawal) {
+      return NextResponse.json(
+        { error: `Maximum withdrawal amount is ${maxWithdrawal} USDT` },
+        { status: 400 }
+      );
+    }
+
+    // Deduct from available balance and add to locked balance
+    wallet.availableBalance -= amount;
+    wallet.lockedBalance += amount;
+    await wallet.save();
+
+    // Create withdrawal transaction
+    const transaction = await Transaction.create({
+      transactionId: generateTransactionId('withdrawal'),
+      userId: user.id,
+      type: 'withdrawal',
+      amount,
+      status: 'pending',
+      payoutMethodId
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Withdrawal request submitted successfully',
+      transaction: {
+        transactionId: transaction.transactionId,
+        amount: transaction.amount,
+        status: transaction.status,
+        createdAt: transaction.createdAt
+      }
+    });
+  } catch (error) {
+    console.error('Create withdrawal error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to create withdrawal' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= PAYOUT METHOD ROUTES =============
+
+async function handleGetPayoutMethods(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    const methods = await PayoutMethod.find({ userId: user.id }).sort({ createdAt: -1 });
+
+    return NextResponse.json({
+      success: true,
+      payoutMethods: methods
+    });
+  } catch (error) {
+    console.error('Get payout methods error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch payout methods' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleCreatePayoutMethod(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    const body = await request.json();
+    const { type, bankDetails, upiDetails, isDefault } = body;
+
+    if (!type || !['bank', 'upi'].includes(type)) {
+      return NextResponse.json(
+        { error: 'Invalid payout method type' },
+        { status: 400 }
+      );
+    }
+
+    if (type === 'bank') {
+      if (!bankDetails || !bankDetails.accountName || !bankDetails.accountNumber || !bankDetails.ifscCode || !bankDetails.bankName) {
+        return NextResponse.json(
+          { error: 'All bank details are required' },
+          { status: 400 }
+        );
+      }
+    } else {
+      if (!upiDetails || !upiDetails.upiId) {
+        return NextResponse.json(
+          { error: 'UPI ID is required' },
+          { status: 400 }
+        );
+      }
+    }
+
+    // If setting as default, remove default from other methods
+    if (isDefault) {
+      await PayoutMethod.updateMany(
+        { userId: user.id },
+        { isDefault: false }
+      );
+    }
+
+    const payoutMethod = await PayoutMethod.create({
+      userId: user.id,
+      type,
+      bankDetails: type === 'bank' ? bankDetails : undefined,
+      upiDetails: type === 'upi' ? upiDetails : undefined,
+      isDefault: isDefault || false
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Payout method added successfully',
+      payoutMethod
+    });
+  } catch (error) {
+    console.error('Create payout method error:', error);
+    return NextResponse.json(
+      { error: 'Failed to create payout method' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleDeletePayoutMethod(request, methodId) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+
+    const method = await PayoutMethod.findOne({ _id: methodId, userId: user.id });
+    if (!method) {
+      return NextResponse.json(
+        { error: 'Payout method not found' },
+        { status: 404 }
+      );
+    }
+
+    await PayoutMethod.deleteOne({ _id: methodId });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Payout method deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete payout method error:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete payout method' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= SETTINGS ROUTES =============
+
+async function handleGetSettings(request) {
+  try {
+    await connectDB();
+    
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = await Settings.create({
+        usdtBuyRate: 92.5,
+        maxOrderLimit: 50000,
+        minWithdrawal: 10,
+        maxWithdrawal: 10000,
+        walletAddresses: {
+          TRC20: '',
+          BEP20: ''
+        }
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      settings: {
+        usdtBuyRate: settings.usdtBuyRate,
+        maxOrderLimit: settings.maxOrderLimit,
+        minWithdrawal: settings.minWithdrawal || 10,
+        maxWithdrawal: settings.maxWithdrawal || 10000,
+        walletAddresses: settings.walletAddresses
+      }
+    });
+  } catch (error) {
+    console.error('Get settings error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch settings' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleUpdateSettings(request) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses } = body;
+
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = await Settings.create({});
+    }
+
+    const oldSettings = { ...settings.toObject() };
+
+    if (usdtBuyRate !== undefined) settings.usdtBuyRate = usdtBuyRate;
+    if (maxOrderLimit !== undefined) settings.maxOrderLimit = maxOrderLimit;
+    if (minWithdrawal !== undefined) settings.minWithdrawal = minWithdrawal;
+    if (maxWithdrawal !== undefined) settings.maxWithdrawal = maxWithdrawal;
+    if (walletAddresses !== undefined) settings.walletAddresses = walletAddresses;
+
+    settings.updatedAt = new Date();
+    settings.updatedBy = admin.id;
+    await settings.save();
+
+    await logAdminAction(admin.id, 'UPDATE_SETTINGS', {
+      oldSettings,
+      newSettings: settings.toObject()
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'Settings updated successfully',
+      settings
+    });
+  } catch (error) {
+    console.error('Update settings error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to update settings' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= ADMIN ROUTES =============
+
+async function handleGetAllTransactions(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const url = new URL(request.url);
+    const type = url.searchParams.get('type');
+    const status = url.searchParams.get('status');
+
+    let query = {};
+    if (type && type !== 'all') query.type = type;
+    if (status && status !== 'all') query.status = status;
+
+    const transactions = await Transaction.find(query)
+      .populate('userId', 'email')
+      .populate('payoutMethodId')
+      .sort({ createdAt: -1 })
+      .limit(200);
+
+    return NextResponse.json({
+      success: true,
+      transactions
+    });
+  } catch (error) {
+    console.error('Get all transactions error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch transactions' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleApproveDeposit(request, transactionId) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { adminNote } = body;
+
+    const transaction = await Transaction.findOne({ transactionId, type: 'deposit' });
+    if (!transaction) {
+      return NextResponse.json(
+        { error: 'Deposit transaction not found' },
+        { status: 404 }
+      );
+    }
+
+    if (transaction.status !== 'pending') {
+      return NextResponse.json(
+        { error: 'Transaction already processed' },
+        { status: 400 }
+      );
+    }
+
+    // Update wallet balance
+    const wallet = await Wallet.findOne({ userId: transaction.userId });
+    if (!wallet) {
+      return NextResponse.json(
+        { error: 'Wallet not found' },
+        { status: 404 }
+      );
+    }
+
+    wallet.totalBalance += transaction.amount;
+    wallet.availableBalance += transaction.amount;
+    wallet.updatedAt = new Date();
+    await wallet.save();
+
+    // Update transaction
+    transaction.status = 'completed';
+    transaction.processedBy = admin.id;
+    transaction.processedAt = new Date();
+    transaction.adminNote = adminNote || '';
+    transaction.updatedAt = new Date();
+    await transaction.save();
+
+    await logAdminAction(admin.id, 'APPROVE_DEPOSIT', {
+      transactionId: transaction.transactionId,
+      amount: transaction.amount,
+      userId: transaction.userId
+    }, transactionId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Deposit approved successfully',
+      transaction
+    });
+  } catch (error) {
+    console.error('Approve deposit error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to approve deposit' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleRejectDeposit(request, transactionId) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { rejectionReason } = body;
+
+    if (!rejectionReason || rejectionReason.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Rejection reason is required' },
+        { status: 400 }
+      );
+    }
+
+    const transaction = await Transaction.findOne({ transactionId, type: 'deposit' });
+    if (!transaction) {
+      return NextResponse.json(
+        { error: 'Deposit transaction not found' },
+        { status: 404 }
+      );
+    }
+
+    if (transaction.status !== 'pending') {
+      return NextResponse.json(
+        { error: 'Transaction already processed' },
+        { status: 400 }
+      );
+    }
+
+    transaction.status = 'rejected';
+    transaction.rejectionReason = rejectionReason;
+    transaction.processedBy = admin.id;
+    transaction.processedAt = new Date();
+    transaction.updatedAt = new Date();
+    await transaction.save();
+
+    await logAdminAction(admin.id, 'REJECT_DEPOSIT', {
+      transactionId: transaction.transactionId,
+      amount: transaction.amount,
+      userId: transaction.userId,
+      rejectionReason
+    }, transactionId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Deposit rejected',
+      transaction
+    });
+  } catch (error) {
+    console.error('Reject deposit error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to reject deposit' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleApproveWithdrawal(request, transactionId) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { adminNote } = body;
+
+    const transaction = await Transaction.findOne({ transactionId, type: 'withdrawal' });
+    if (!transaction) {
+      return NextResponse.json(
+        { error: 'Withdrawal transaction not found' },
+        { status: 404 }
+      );
+    }
+
+    if (transaction.status !== 'pending') {
+      return NextResponse.json(
+        { error: 'Transaction already processed' },
+        { status: 400 }
+      );
+    }
+
+    // Update wallet - remove from locked balance and total balance
+    const wallet = await Wallet.findOne({ userId: transaction.userId });
+    if (!wallet) {
+      return NextResponse.json(
+        { error: 'Wallet not found' },
+        { status: 404 }
+      );
+    }
+
+    wallet.lockedBalance -= transaction.amount;
+    wallet.totalBalance -= transaction.amount;
+    wallet.updatedAt = new Date();
+    await wallet.save();
+
+    // Update transaction
+    transaction.status = 'completed';
+    transaction.processedBy = admin.id;
+    transaction.processedAt = new Date();
+    transaction.adminNote = adminNote || '';
+    transaction.updatedAt = new Date();
+    await transaction.save();
+
+    await logAdminAction(admin.id, 'APPROVE_WITHDRAWAL', {
+      transactionId: transaction.transactionId,
+      amount: transaction.amount,
+      userId: transaction.userId
+    }, transactionId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Withdrawal approved successfully',
+      transaction
+    });
+  } catch (error) {
+    console.error('Approve withdrawal error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to approve withdrawal' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleRejectWithdrawal(request, transactionId) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+    const body = await request.json();
+    const { rejectionReason } = body;
+
+    if (!rejectionReason || rejectionReason.trim().length === 0) {
+      return NextResponse.json(
+        { error: 'Rejection reason is required' },
+        { status: 400 }
+      );
+    }
+
+    const transaction = await Transaction.findOne({ transactionId, type: 'withdrawal' });
+    if (!transaction) {
+      return NextResponse.json(
+        { error: 'Withdrawal transaction not found' },
+        { status: 404 }
+      );
+    }
+
+    if (transaction.status !== 'pending') {
+      return NextResponse.json(
+        { error: 'Transaction already processed' },
+        { status: 400 }
+      );
+    }
+
+    // Return amount to available balance
+    const wallet = await Wallet.findOne({ userId: transaction.userId });
+    if (wallet) {
+      wallet.lockedBalance -= transaction.amount;
+      wallet.availableBalance += transaction.amount;
+      wallet.updatedAt = new Date();
+      await wallet.save();
+    }
+
+    transaction.status = 'rejected';
+    transaction.rejectionReason = rejectionReason;
+    transaction.processedBy = admin.id;
+    transaction.processedAt = new Date();
+    transaction.updatedAt = new Date();
+    await transaction.save();
+
+    await logAdminAction(admin.id, 'REJECT_WITHDRAWAL', {
+      transactionId: transaction.transactionId,
+      amount: transaction.amount,
+      userId: transaction.userId,
+      rejectionReason
+    }, transactionId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Withdrawal rejected',
+      transaction
+    });
+  } catch (error) {
+    console.error('Reject withdrawal error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to reject withdrawal' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleGetAdminStats(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const totalDeposits = await Transaction.countDocuments({ type: 'deposit' });
+    const totalWithdrawals = await Transaction.countDocuments({ type: 'withdrawal' });
+    const pendingDeposits = await Transaction.countDocuments({ type: 'deposit', status: 'pending' });
+    const pendingWithdrawals = await Transaction.countDocuments({ type: 'withdrawal', status: 'pending' });
+    
+    const completedDeposits = await Transaction.find({ type: 'deposit', status: 'completed' });
+    const completedWithdrawals = await Transaction.find({ type: 'withdrawal', status: 'completed' });
+
+    let totalDepositAmount = 0;
+    let totalWithdrawalAmount = 0;
+
+    completedDeposits.forEach(tx => {
+      totalDepositAmount += tx.amount;
+    });
+
+    completedWithdrawals.forEach(tx => {
+      totalWithdrawalAmount += tx.amount;
+    });
+
+    const totalUsers = await User.countDocuments({ role: 'user' });
+    const totalWalletBalance = await Wallet.aggregate([
+      { $group: { _id: null, total: { $sum: '$totalBalance' } } }
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      stats: {
+        totalDeposits,
+        totalWithdrawals,
+        pendingDeposits,
+        pendingWithdrawals,
+        totalDepositAmount: totalDepositAmount.toFixed(2),
+        totalWithdrawalAmount: totalWithdrawalAmount.toFixed(2),
+        netFlow: (totalDepositAmount - totalWithdrawalAmount).toFixed(2),
+        totalUsers,
+        totalPlatformBalance: totalWalletBalance[0]?.total?.toFixed(2) || '0.00'
+      }
+    });
+  } catch (error) {
+    console.error('Get admin stats error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch stats' },
+      { status: 500 }
+    );
+  }
+}
+
+async function handleGetAdminLogs(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const logs = await AdminLog.find()
+      .populate('adminId', 'email')
+      .sort({ timestamp: -1 })
+      .limit(100);
+
+    return NextResponse.json({
+      success: true,
+      logs
+    });
+  } catch (error) {
+    console.error('Get logs error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch logs' },
+      { status: 500 }
+    );
+  }
+}
+
+// ============= ROUTE HANDLER =============
+
+export async function GET(request, { params }) {
+  const path = params?.path?.join('/') || '';
+
+  try {
+    if (path === 'auth/me') {
+      return handleGetMe(request);
+    } else if (path === 'settings') {
+      return handleGetSettings(request);
+    } else if (path === 'wallet') {
+      return handleGetWallet(request);
+    } else if (path === 'transactions') {
+      return handleGetTransactions(request);
+    } else if (path === 'transactions/recent') {
+      return handleGetRecentTransactions(request);
+    } else if (path === 'payout-methods') {
+      return handleGetPayoutMethods(request);
+    } else if (path === 'admin/transactions') {
+      return handleGetAllTransactions(request);
+    } else if (path === 'admin/stats') {
+      return handleGetAdminStats(request);
+    } else if (path === 'admin/logs') {
+      return handleGetAdminLogs(request);
+    }
+
+    return NextResponse.json(
+      { error: 'Route not found' },
+      { status: 404 }
+    );
+  } catch (error) {
+    console.error('GET error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request, { params }) {
+  const path = params?.path?.join('/') || '';
+
+  try {
+    if (path === 'auth/signup') {
+      return handleSignup(request);
+    } else if (path === 'auth/login') {
+      return handleLogin(request);
+    } else if (path === 'auth/change-password') {
+      return handleChangePassword(request);
+    } else if (path === 'deposit') {
+      return handleCreateDeposit(request);
+    } else if (path === 'withdrawal') {
+      return handleCreateWithdrawal(request);
+    } else if (path === 'payout-methods') {
+      return handleCreatePayoutMethod(request);
+    } else if (path.startsWith('admin/deposit/') && path.endsWith('/approve')) {
+      const transactionId = path.split('/')[2];
+      return handleApproveDeposit(request, transactionId);
+    } else if (path.startsWith('admin/deposit/') && path.endsWith('/reject')) {
+      const transactionId = path.split('/')[2];
+      return handleRejectDeposit(request, transactionId);
+    } else if (path.startsWith('admin/withdrawal/') && path.endsWith('/approve')) {
+      const transactionId = path.split('/')[2];
+      return handleApproveWithdrawal(request, transactionId);
+    } else if (path.startsWith('admin/withdrawal/') && path.endsWith('/reject')) {
+      const transactionId = path.split('/')[2];
+      return handleRejectWithdrawal(request, transactionId);
+    }
+
+    return NextResponse.json(
+      { error: 'Route not found' },
+      { status: 404 }
+    );
+  } catch (error) {
+    console.error('POST error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request, { params }) {
+  const path = params?.path?.join('/') || '';
+
+  try {
+    if (path === 'admin/settings') {
+      return handleUpdateSettings(request);
+    }
+
+    return NextResponse.json(
+      { error: 'Route not found' },
+      { status: 404 }
+    );
+  } catch (error) {
+    console.error('PUT error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request, { params }) {
+  const path = params?.path?.join('/') || '';
+
+  try {
+    if (path.startsWith('payout-methods/')) {
+      const methodId = path.split('/')[1];
+      return handleDeletePayoutMethod(request, methodId);
+    }
+
+    return NextResponse.json(
+      { error: 'Route not found' },
+      { status: 404 }
+    );
+  } catch (error) {
+    console.error('DELETE error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+// Initialize default admin user
+let adminInitialized = false;
+
+async function initializeAdmin() {
+  if (adminInitialized) return;
+  
+  try {
+    await connectDB();
+    const adminExists = await User.findOne({ email: 'admin@dtorbit.com' });
+    
+    if (!adminExists) {
+      await User.create({
+        email: 'admin@dtorbit.com',
+        password: 'ChangeMe123!',
+        role: 'admin',
+        forcePasswordChange: true
+      });
+      console.log('Default admin user created');
+    }
+    
+    adminInitialized = true;
+  } catch (error) {
+    console.error('Failed to initialize admin:', error);
+  }
+}
+
+initializeAdmin();
