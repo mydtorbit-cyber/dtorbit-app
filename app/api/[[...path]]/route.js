@@ -602,6 +602,23 @@ async function handleCreateDeposit(request) {
       );
     }
 
+    // CRITICAL: Check if network is enabled
+    if (!network || !['TRC20', 'BEP20'].includes(network)) {
+      return NextResponse.json(
+        { error: 'Invalid network' },
+        { status: 400 }
+      );
+    }
+
+    // Check if the selected network is enabled by admin
+    const isNetworkEnabled = settings.wallets?.[network]?.enabled ?? true;
+    if (!isNetworkEnabled) {
+      return NextResponse.json(
+        { error: 'This network is currently disabled.' },
+        { status: 400 }
+      );
+    }
+
     // Fee configuration
     const feeConfig = settings.depositFee || { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 };
     const minDeposit = feeConfig.minDeposit || 2;
@@ -610,13 +627,6 @@ async function handleCreateDeposit(request) {
     if (!originalAmount || originalAmount < minDeposit) {
       return NextResponse.json(
         { error: `Minimum deposit amount is ${minDeposit} USDT` },
-        { status: 400 }
-      );
-    }
-
-    if (!network || !['TRC20', 'BEP20'].includes(network)) {
-      return NextResponse.json(
-        { error: 'Invalid network' },
         { status: 400 }
       );
     }
