@@ -1028,7 +1028,7 @@ async function handleUpdateSettings(request) {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses, referral, depositFee } = body;
+    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses, wallets, referral, depositFee } = body;
 
     let settings = await Settings.findOne();
     if (!settings) {
@@ -1041,7 +1041,41 @@ async function handleUpdateSettings(request) {
     if (maxOrderLimit !== undefined) settings.maxOrderLimit = maxOrderLimit;
     if (minWithdrawal !== undefined) settings.minWithdrawal = minWithdrawal;
     if (maxWithdrawal !== undefined) settings.maxWithdrawal = maxWithdrawal;
-    if (walletAddresses !== undefined) settings.walletAddresses = walletAddresses;
+    
+    // Update wallets with enable/disable support (new structure)
+    if (wallets !== undefined) {
+      settings.wallets = {
+        TRC20: {
+          address: wallets.TRC20?.address ?? settings.wallets?.TRC20?.address ?? '',
+          enabled: wallets.TRC20?.enabled ?? settings.wallets?.TRC20?.enabled ?? true
+        },
+        BEP20: {
+          address: wallets.BEP20?.address ?? settings.wallets?.BEP20?.address ?? '',
+          enabled: wallets.BEP20?.enabled ?? settings.wallets?.BEP20?.enabled ?? true
+        }
+      };
+      // Also update legacy field for backward compatibility
+      settings.walletAddresses = {
+        TRC20: settings.wallets.TRC20.address,
+        BEP20: settings.wallets.BEP20.address
+      };
+    }
+    
+    // Legacy wallet addresses update (if wallets not provided)
+    if (walletAddresses !== undefined && wallets === undefined) {
+      settings.walletAddresses = walletAddresses;
+      // Also update new structure
+      if (walletAddresses.TRC20 !== undefined) {
+        settings.wallets = settings.wallets || {};
+        settings.wallets.TRC20 = settings.wallets.TRC20 || {};
+        settings.wallets.TRC20.address = walletAddresses.TRC20;
+      }
+      if (walletAddresses.BEP20 !== undefined) {
+        settings.wallets = settings.wallets || {};
+        settings.wallets.BEP20 = settings.wallets.BEP20 || {};
+        settings.wallets.BEP20.address = walletAddresses.BEP20;
+      }
+    }
     
     // Update referral settings
     if (referral !== undefined) {
