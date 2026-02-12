@@ -1,16 +1,17 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
   RefreshCw, Loader2, Clock, CheckCircle, XCircle, 
   ArrowDownCircle, ArrowUpCircle, Eye, Copy, X,
   Upload, Image, FileImage, ChevronDown, ChevronUp,
-  User, Calendar, Network, AlertTriangle, Check
+  User, Calendar, AlertTriangle, Check, ExternalLink
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -23,9 +24,8 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
   const [adminNote, setAdminNote] = useState('');
   const [rejectionReason, setRejectionReason] = useState('');
   const [expandedCard, setExpandedCard] = useState(null);
-  const [actionMode, setActionMode] = useState(null); // 'approve' or 'reject'
+  const [actionMode, setActionMode] = useState(null);
   
-  // Payment proof for withdrawal approval
   const [paymentProofFile, setPaymentProofFile] = useState(null);
   const [paymentProofPreview, setPaymentProofPreview] = useState(null);
   const fileInputRef = useRef(null);
@@ -62,12 +62,10 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
         toast.error('Please upload JPG, PNG, or WebP image only');
         return;
       }
-      
       if (file.size > 5 * 1024 * 1024) {
         toast.error('File size must be less than 5MB');
         return;
       }
-
       setPaymentProofFile(file);
       const reader = new FileReader();
       reader.onload = (e) => setPaymentProofPreview(e.target?.result);
@@ -87,15 +85,11 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
         const response = await fetch('/api/admin/deposit/approve', {
           method: 'POST',
           headers: getAuthHeaders(),
-          body: JSON.stringify({
-            transactionId: selectedTx._id,
-            adminNote
-          })
+          body: JSON.stringify({ transactionId: selectedTx._id, adminNote })
         });
-
         if (response.ok) {
           toast.success('Deposit approved!');
-          handleCloseSheet();
+          handleCloseModal();
           fetchTransactions();
         } else {
           const data = await response.json();
@@ -116,7 +110,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
 
         if (response.ok) {
           toast.success('Withdrawal approved!');
-          handleCloseSheet();
+          handleCloseModal();
           fetchTransactions();
         } else {
           const data = await response.json();
@@ -138,22 +132,16 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
 
     setActionLoading(true);
     try {
-      const endpoint = type === 'deposit'
-        ? '/api/admin/deposit/reject'
-        : '/api/admin/withdrawal/reject';
-
+      const endpoint = type === 'deposit' ? '/api/admin/deposit/reject' : '/api/admin/withdrawal/reject';
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({
-          transactionId: selectedTx._id,
-          rejectionReason
-        })
+        body: JSON.stringify({ transactionId: selectedTx._id, rejectionReason })
       });
 
       if (response.ok) {
         toast.success(`${type === 'deposit' ? 'Deposit' : 'Withdrawal'} rejected`);
-        handleCloseSheet();
+        handleCloseModal();
         fetchTransactions();
       } else {
         const data = await response.json();
@@ -166,7 +154,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
     }
   };
 
-  const handleCloseSheet = () => {
+  const handleCloseModal = () => {
     setSelectedTx(null);
     setActionMode(null);
     setAdminNote('');
@@ -185,9 +173,9 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
 
   const getStatusConfig = (status) => {
     const configs = {
-      pending: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/30', label: 'Pending' },
-      completed: { bg: 'bg-green-500/10', text: 'text-green-400', border: 'border-green-500/30', label: 'Approved' },
-      rejected: { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/30', label: 'Rejected' }
+      pending: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/30', label: 'Pending', icon: Clock },
+      completed: { bg: 'bg-green-500/10', text: 'text-green-400', border: 'border-green-500/30', label: 'Approved', icon: CheckCircle },
+      rejected: { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/30', label: 'Rejected', icon: XCircle }
     };
     return configs[status] || configs.pending;
   };
@@ -197,14 +185,9 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
     toast.success('Copied!');
   };
 
-  const openApproveSheet = (tx) => {
+  const openActionModal = (tx, mode) => {
     setSelectedTx(tx);
-    setActionMode('approve');
-  };
-
-  const openRejectSheet = (tx) => {
-    setSelectedTx(tx);
-    setActionMode('reject');
+    setActionMode(mode);
   };
 
   const filterButtons = [
@@ -215,32 +198,45 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 md:space-y-6">
       {/* ===== HEADER ===== */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className={`p-2 rounded-xl ${type === 'deposit' ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className={`p-2.5 rounded-xl ${type === 'deposit' ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
             {type === 'deposit' ? (
-              <ArrowDownCircle className="w-5 h-5 text-green-400" />
+              <ArrowDownCircle className="w-6 h-6 text-green-400" />
             ) : (
-              <ArrowUpCircle className="w-5 h-5 text-red-400" />
+              <ArrowUpCircle className="w-6 h-6 text-red-400" />
             )}
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white capitalize">{type}s</h2>
-            <p className="text-xs text-slate-500">{transactions.length} total</p>
+            <h2 className="text-lg md:text-xl font-bold text-white capitalize">{type} Management</h2>
+            <p className="text-xs text-slate-500">{transactions.length} transactions</p>
           </div>
         </div>
-        <button 
-          onClick={fetchTransactions}
-          className="p-2.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white active:scale-95 transition-all"
-        >
-          <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Desktop Filter */}
+          <div className="hidden md:block">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[140px] bg-slate-800/50 border-slate-700 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-800 border-slate-700">
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="completed">Approved</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={fetchTransactions} variant="outline" size="icon" className="border-slate-700">
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
       </div>
 
-      {/* ===== FILTER TABS ===== */}
-      <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
+      {/* Mobile Filter Tabs */}
+      <div className="md:hidden flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
         {filterButtons.map((filter) => (
           <button
             key={filter.value}
@@ -250,7 +246,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
               transition-all active:scale-95
               ${statusFilter === filter.value
                 ? 'bg-orange-500 text-white'
-                : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                : 'bg-slate-800 text-slate-400'
               }
             `}
           >
@@ -259,13 +255,16 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
         ))}
       </div>
 
-      {/* ===== TRANSACTION CARDS ===== */}
-      {loading ? (
+      {/* ===== LOADING STATE ===== */}
+      {loading && (
         <div className="flex flex-col items-center justify-center py-16">
           <Loader2 className="w-10 h-10 text-orange-500 animate-spin" />
           <p className="text-slate-500 mt-3">Loading...</p>
         </div>
-      ) : transactions.length === 0 ? (
+      )}
+
+      {/* ===== EMPTY STATE ===== */}
+      {!loading && transactions.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="p-4 bg-slate-800/50 rounded-full mb-4">
             {type === 'deposit' ? (
@@ -279,21 +278,134 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
             {statusFilter !== 'all' ? `No ${statusFilter} ${type}s` : `No ${type}s yet`}
           </p>
         </div>
-      ) : (
-        <div className="space-y-3">
+      )}
+
+      {/* ========================================
+          DESKTOP TABLE VIEW (md and above)
+          ======================================== */}
+      {!loading && transactions.length > 0 && (
+        <Card className="hidden md:block bg-[#0f1419] border-slate-800/50">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-800">
+                    <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">Transaction</th>
+                    <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">User</th>
+                    <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">Amount</th>
+                    {type === 'deposit' && (
+                      <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">Network</th>
+                    )}
+                    <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">Status</th>
+                    <th className="text-left py-4 px-4 text-xs font-medium text-slate-500 uppercase">Date</th>
+                    <th className="text-right py-4 px-4 text-xs font-medium text-slate-500 uppercase">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {transactions.map((tx) => {
+                    const statusConfig = getStatusConfig(tx.status);
+                    const StatusIcon = statusConfig.icon;
+                    return (
+                      <tr key={tx._id} className="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
+                        <td className="py-4 px-4">
+                          <div className="flex items-center gap-2">
+                            <Badge className="bg-slate-700 text-slate-300 font-mono text-xs">
+                              {tx.transactionId?.substring(0, 12)}...
+                            </Badge>
+                            {tx.paymentProof && (
+                              <Badge className="bg-green-500/10 text-green-400 border-green-500/20 border">
+                                <FileImage className="w-3 h-3" />
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-4 px-4">
+                          <p className="text-sm text-white">{tx.userId?.email || 'Unknown'}</p>
+                        </td>
+                        <td className="py-4 px-4">
+                          {type === 'deposit' ? (
+                            <div>
+                              <p className="text-lg font-bold text-green-400">{tx.originalUsdtAmount || tx.usdtAmount} USDT</p>
+                              {tx.transactionFeeUsdt > 0 && (
+                                <p className="text-xs text-slate-500">Fee: {tx.transactionFeeUsdt} USDT</p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-lg font-bold text-red-400">{formatCurrency(tx.inrAmount)}</p>
+                          )}
+                        </td>
+                        {type === 'deposit' && (
+                          <td className="py-4 px-4">
+                            <Badge variant="outline" className="text-xs">{tx.network}</Badge>
+                          </td>
+                        )}
+                        <td className="py-4 px-4">
+                          <Badge className={`${statusConfig.bg} ${statusConfig.text} ${statusConfig.border} border`}>
+                            <StatusIcon className="w-3 h-3 mr-1" />
+                            {statusConfig.label}
+                          </Badge>
+                        </td>
+                        <td className="py-4 px-4">
+                          <p className="text-sm text-slate-400">
+                            {new Date(tx.createdAt).toLocaleDateString('en-IN')}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            {new Date(tx.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </td>
+                        <td className="py-4 px-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button 
+                              size="sm" 
+                              onClick={() => openActionModal(tx, 'view')}
+                              className="bg-slate-700 hover:bg-slate-600"
+                            >
+                              <Eye className="w-4 h-4 mr-1" />
+                              View
+                            </Button>
+                            {tx.status === 'pending' && (
+                              <>
+                                <Button 
+                                  size="sm" 
+                                  onClick={() => openActionModal(tx, 'approve')}
+                                  className="bg-green-600 hover:bg-green-700"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                </Button>
+                                <Button 
+                                  size="sm" 
+                                  onClick={() => openActionModal(tx, 'reject')}
+                                  className="bg-red-600 hover:bg-red-700"
+                                >
+                                  <XCircle className="w-4 h-4" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ========================================
+          MOBILE CARD VIEW (below md)
+          ======================================== */}
+      {!loading && transactions.length > 0 && (
+        <div className="md:hidden space-y-3">
           {transactions.map((tx) => {
             const statusConfig = getStatusConfig(tx.status);
             const isExpanded = expandedCard === tx._id;
 
             return (
-              <Card 
-                key={tx._id}
-                className={`bg-slate-900/50 border-slate-800 overflow-hidden transition-all duration-200`}
-              >
+              <Card key={tx._id} className="bg-slate-900/50 border-slate-800 overflow-hidden">
                 <CardContent className="p-0">
-                  {/* Main Card Content */}
                   <div className="p-4">
-                    {/* Top Row - Amount & Status */}
                     <div className="flex items-start justify-between mb-3">
                       <div>
                         {type === 'deposit' ? (
@@ -307,7 +419,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
                         )}
                         {type === 'deposit' && tx.transactionFeeUsdt > 0 && (
                           <p className="text-xs text-yellow-400">
-                            Fee: {tx.transactionFeeUsdt} USDT → Net: {tx.netUsdtAmount} USDT
+                            Fee: {tx.transactionFeeUsdt} → Net: {tx.netUsdtAmount} USDT
                           </p>
                         )}
                       </div>
@@ -316,107 +428,54 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
                       </Badge>
                     </div>
 
-                    {/* User & Date Info */}
                     <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400 mb-3">
                       <div className="flex items-center gap-1.5">
                         <User className="w-4 h-4" />
-                        <span className="truncate max-w-[150px]">{tx.userId?.email || 'Unknown'}</span>
+                        <span className="truncate max-w-[140px]">{tx.userId?.email || 'Unknown'}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Calendar className="w-4 h-4" />
                         <span>{new Date(tx.createdAt).toLocaleDateString('en-IN')}</span>
                       </div>
                       {type === 'deposit' && (
-                        <Badge variant="outline" className="text-xs">
-                          {tx.network}
-                        </Badge>
+                        <Badge variant="outline" className="text-xs">{tx.network}</Badge>
                       )}
                     </div>
 
-                    {/* Expand/Collapse for Details */}
                     <button
                       onClick={() => setExpandedCard(isExpanded ? null : tx._id)}
-                      className="w-full flex items-center justify-center gap-1 py-2 text-slate-500 text-sm hover:text-slate-300 transition-colors"
+                      className="w-full flex items-center justify-center gap-1 py-2 text-slate-500 text-sm"
                     >
-                      {isExpanded ? (
-                        <>
-                          <ChevronUp className="w-4 h-4" />
-                          <span>Hide Details</span>
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown className="w-4 h-4" />
-                          <span>Show Details</span>
-                        </>
-                      )}
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      <span>{isExpanded ? 'Hide' : 'Show'} Details</span>
                     </button>
                   </div>
 
-                  {/* Expanded Details */}
                   {isExpanded && (
                     <div className="px-4 pb-4 border-t border-slate-800 pt-4 space-y-3">
                       <div className="text-xs font-mono text-slate-500 bg-slate-800/50 p-2 rounded-lg">
                         ID: {tx.transactionId}
                       </div>
 
-                      {type === 'deposit' && (
-                        <>
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="bg-slate-800/30 rounded-lg p-2">
-                              <p className="text-xs text-slate-500">Rate</p>
-                              <p className="text-sm text-white">₹{tx.conversionRate}/USDT</p>
-                            </div>
-                            <div className="bg-slate-800/30 rounded-lg p-2">
-                              <p className="text-xs text-slate-500">INR Credit</p>
-                              <p className="text-sm text-cyan-400">{formatCurrency(tx.inrAmount)}</p>
-                            </div>
+                      {type === 'deposit' && tx.transactionHash && (
+                        <div className="bg-slate-800/30 rounded-lg p-3">
+                          <p className="text-xs text-slate-500 mb-1">Tx Hash</p>
+                          <div className="flex items-center gap-2">
+                            <code className="flex-1 text-xs text-white truncate">{tx.transactionHash}</code>
+                            <button 
+                              onClick={() => copyToClipboard(tx.transactionHash)}
+                              className="p-1.5 rounded-lg bg-slate-700 text-slate-400"
+                            >
+                              <Copy className="w-4 h-4" />
+                            </button>
                           </div>
-
-                          {tx.transactionHash && (
-                            <div className="bg-slate-800/30 rounded-lg p-3">
-                              <p className="text-xs text-slate-500 mb-1">Tx Hash</p>
-                              <div className="flex items-center gap-2">
-                                <code className="flex-1 text-xs text-white truncate">
-                                  {tx.transactionHash}
-                                </code>
-                                <button 
-                                  onClick={() => copyToClipboard(tx.transactionHash)}
-                                  className="p-1.5 rounded-lg bg-slate-700 text-slate-400 hover:text-white"
-                                >
-                                  <Copy className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {tx.screenshot && (
-                            <div>
-                              <p className="text-xs text-slate-500 mb-2">Proof Screenshot</p>
-                              <img 
-                                src={tx.screenshot} 
-                                alt="Proof" 
-                                className="w-full rounded-lg border border-slate-700"
-                              />
-                            </div>
-                          )}
-                        </>
+                        </div>
                       )}
 
-                      {type === 'withdrawal' && tx.payoutMethodId && (
-                        <div className="bg-slate-800/30 rounded-lg p-3">
-                          <p className="text-xs text-slate-500 mb-2">
-                            Payout: {tx.payoutMethodId.type?.toUpperCase()}
-                          </p>
-                          {tx.payoutMethodId.type === 'bank' && tx.payoutMethodId.bankDetails && (
-                            <div className="space-y-1 text-sm">
-                              <p className="text-white">{tx.payoutMethodId.bankDetails.bankName}</p>
-                              <p className="text-slate-400">A/C: {tx.payoutMethodId.bankDetails.accountNumber}</p>
-                              <p className="text-slate-400">IFSC: {tx.payoutMethodId.bankDetails.ifscCode}</p>
-                            </div>
-                          )}
-                          {tx.payoutMethodId.type === 'upi' && tx.payoutMethodId.upiDetails && (
-                            <p className="text-white">{tx.payoutMethodId.upiDetails.upiId}</p>
-                          )}
+                      {tx.screenshot && (
+                        <div>
+                          <p className="text-xs text-slate-500 mb-2">Proof Screenshot</p>
+                          <img src={tx.screenshot} alt="Proof" className="w-full rounded-lg border border-slate-700" />
                         </div>
                       )}
 
@@ -426,11 +485,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
                             <CheckCircle className="w-4 h-4" />
                             Payment Proof
                           </p>
-                          <img 
-                            src={tx.paymentProof} 
-                            alt="Payment proof" 
-                            className="w-full rounded-lg border border-green-500/30"
-                          />
+                          <img src={tx.paymentProof} alt="Payment proof" className="w-full rounded-lg border border-green-500/30" />
                         </div>
                       )}
 
@@ -443,11 +498,10 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
                     </div>
                   )}
 
-                  {/* Action Buttons - Only for Pending */}
                   {tx.status === 'pending' && (
                     <div className="flex border-t border-slate-800">
                       <button
-                        onClick={() => openApproveSheet(tx)}
+                        onClick={() => openActionModal(tx, 'approve')}
                         className="flex-1 flex items-center justify-center gap-2 py-4 text-green-400 font-semibold hover:bg-green-500/10 active:bg-green-500/20 transition-colors"
                       >
                         <CheckCircle className="w-5 h-5" />
@@ -455,7 +509,7 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
                       </button>
                       <div className="w-px bg-slate-800" />
                       <button
-                        onClick={() => openRejectSheet(tx)}
+                        onClick={() => openActionModal(tx, 'reject')}
                         className="flex-1 flex items-center justify-center gap-2 py-4 text-red-400 font-semibold hover:bg-red-500/10 active:bg-red-500/20 transition-colors"
                       >
                         <XCircle className="w-5 h-5" />
@@ -470,202 +524,209 @@ export default function TransactionManagement({ type, getAuthHeaders }) {
         </div>
       )}
 
-      {/* ===== BOTTOM SHEET MODAL ===== */}
+      {/* ========================================
+          ACTION MODAL (Responsive)
+          ======================================== */}
       {selectedTx && actionMode && (
         <>
-          {/* Backdrop */}
-          <div 
-            className="fixed inset-0 bg-black/70 z-[60]"
-            onClick={handleCloseSheet}
-          />
-          
-          {/* Bottom Sheet */}
-          <div className="fixed bottom-0 left-0 right-0 z-[70] bg-[#0f1419] border-t border-slate-800 rounded-t-3xl max-h-[90vh] overflow-y-auto safe-area-bottom animate-slideUp">
-            <div className="p-4">
-              {/* Handle */}
-              <div className="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4" />
-
-              {/* Header */}
-              <div className="flex items-center justify-between mb-4">
+          {/* Desktop Modal */}
+          <div className="hidden md:block">
+            <div className="fixed inset-0 bg-black/60 z-[60]" onClick={handleCloseModal} />
+            <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[70] w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6">
+              <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2.5 rounded-xl ${actionMode === 'approve' ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
-                    {actionMode === 'approve' ? (
-                      <CheckCircle className="w-5 h-5 text-green-400" />
-                    ) : (
-                      <XCircle className="w-5 h-5 text-red-400" />
-                    )}
+                  <div className={`p-2.5 rounded-xl ${actionMode === 'approve' ? 'bg-green-500/20' : actionMode === 'reject' ? 'bg-red-500/20' : 'bg-slate-800'}`}>
+                    {actionMode === 'approve' ? <CheckCircle className="w-5 h-5 text-green-400" /> :
+                     actionMode === 'reject' ? <XCircle className="w-5 h-5 text-red-400" /> :
+                     <Eye className="w-5 h-5 text-slate-400" />}
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-white">
-                      {actionMode === 'approve' ? 'Approve' : 'Reject'} {type === 'deposit' ? 'Deposit' : 'Withdrawal'}
+                      {actionMode === 'approve' ? 'Approve' : actionMode === 'reject' ? 'Reject' : 'View'} {type === 'deposit' ? 'Deposit' : 'Withdrawal'}
                     </h3>
                     <p className="text-xs text-slate-500">{selectedTx.transactionId}</p>
                   </div>
                 </div>
-                <button 
-                  onClick={handleCloseSheet}
-                  className="p-2 rounded-xl bg-slate-800 text-slate-400"
-                >
+                <button onClick={handleCloseModal} className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Transaction Summary */}
-              <div className="bg-slate-800/50 rounded-2xl p-4 mb-4">
-                <div className="flex items-center justify-between">
+              {/* Transaction Details */}
+              <div className="bg-slate-800/50 rounded-xl p-4 mb-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-slate-500 mb-1">Amount</p>
+                    <p className="text-xs text-slate-500">Amount</p>
                     {type === 'deposit' ? (
                       <p className="text-2xl font-bold text-green-400">{selectedTx.usdtAmount} USDT</p>
                     ) : (
                       <p className="text-2xl font-bold text-red-400">{formatCurrency(selectedTx.inrAmount)}</p>
                     )}
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs text-slate-500 mb-1">User</p>
-                    <p className="text-white">{selectedTx.userId?.email}</p>
+                  <div>
+                    <p className="text-xs text-slate-500">User</p>
+                    <p className="text-white font-medium">{selectedTx.userId?.email}</p>
                   </div>
                 </div>
               </div>
 
-              {/* Warning for Approval */}
-              {actionMode === 'approve' && (
-                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 mb-4">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm text-yellow-400 font-semibold">Confirm Action</p>
-                      <p className="text-xs text-slate-400 mt-1">
-                        {type === 'deposit' 
-                          ? 'This will credit the user wallet with the converted INR amount.'
-                          : 'This will mark the withdrawal as completed.'
-                        }
-                      </p>
-                    </div>
-                  </div>
+              {/* Screenshots */}
+              {selectedTx.screenshot && (
+                <div className="mb-4">
+                  <p className="text-xs text-slate-500 mb-2">User Screenshot</p>
+                  <img src={selectedTx.screenshot} alt="Proof" className="max-h-64 rounded-lg border border-slate-700" />
                 </div>
               )}
 
-              {/* Approve Mode */}
+              {selectedTx.paymentProof && (
+                <div className="mb-4">
+                  <p className="text-xs text-green-400 mb-2 flex items-center gap-1">
+                    <CheckCircle className="w-4 h-4" />
+                    Admin Payment Proof
+                  </p>
+                  <img src={selectedTx.paymentProof} alt="Payment proof" className="max-h-64 rounded-lg border border-green-500/30" />
+                </div>
+              )}
+
+              {/* Approve Form */}
               {actionMode === 'approve' && (
                 <div className="space-y-4">
-                  {/* Payment Proof Upload for Withdrawals */}
                   {type === 'withdrawal' && (
-                    <div className="space-y-3">
-                      <Label className="text-orange-400 font-semibold flex items-center gap-2">
+                    <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
+                      <Label className="text-orange-400 font-semibold flex items-center gap-2 mb-3">
                         <Upload className="w-4 h-4" />
                         Upload Payment Proof (Required)
                       </Label>
-                      
-                      <input
-                        type="file"
-                        ref={fileInputRef}
-                        onChange={handleFileSelect}
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                      />
-                      
+                      <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" className="hidden" />
                       {!paymentProofPreview ? (
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          className="w-full border-2 border-dashed border-orange-500/50 rounded-2xl p-8 text-center hover:bg-orange-500/5 transition-colors active:scale-[0.98]"
-                        >
-                          <Image className="w-10 h-10 text-orange-400 mx-auto mb-3" />
-                          <p className="text-white font-medium">Tap to upload screenshot</p>
-                          <p className="text-xs text-slate-500 mt-1">JPG, PNG, WebP (Max 5MB)</p>
+                        <button onClick={() => fileInputRef.current?.click()} className="w-full border-2 border-dashed border-orange-500/50 rounded-xl p-6 text-center hover:bg-orange-500/5">
+                          <Image className="w-8 h-8 text-orange-400 mx-auto mb-2" />
+                          <p className="text-white">Click to upload screenshot</p>
                         </button>
                       ) : (
-                        <div className="space-y-3">
-                          <img 
-                            src={paymentProofPreview} 
-                            alt="Payment proof" 
-                            className="w-full max-h-48 object-contain rounded-2xl border border-orange-500/30"
-                          />
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-green-400 flex items-center gap-1">
-                              <Check className="w-4 h-4" />
-                              {paymentProofFile?.name}
-                            </span>
-                            <button
-                              onClick={() => {
-                                setPaymentProofFile(null);
-                                setPaymentProofPreview(null);
-                              }}
-                              className="text-red-400 text-sm font-medium"
-                            >
-                              Remove
-                            </button>
-                          </div>
+                        <div className="space-y-2">
+                          <img src={paymentProofPreview} alt="Preview" className="max-h-40 rounded-lg border border-orange-500/30 mx-auto" />
+                          <Button onClick={() => { setPaymentProofFile(null); setPaymentProofPreview(null); }} variant="ghost" size="sm" className="text-red-400">
+                            Remove
+                          </Button>
                         </div>
                       )}
                     </div>
                   )}
 
-                  {/* Admin Note */}
-                  <div className="space-y-2">
+                  <div>
                     <Label className="text-slate-300">Admin Note (Optional)</Label>
-                    <Textarea
-                      value={adminNote}
-                      onChange={(e) => setAdminNote(e.target.value)}
-                      className="bg-slate-800 border-slate-700 text-white rounded-xl min-h-[80px]"
-                      placeholder="Add a note..."
-                    />
+                    <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="bg-slate-800 border-slate-700 text-white mt-1" placeholder="Add a note..." />
                   </div>
 
-                  {/* Approve Button */}
-                  <Button
-                    onClick={handleApprove}
-                    disabled={actionLoading || (type === 'withdrawal' && !paymentProofFile)}
-                    className="w-full h-14 bg-green-600 hover:bg-green-700 text-white text-lg font-semibold rounded-2xl disabled:opacity-50"
-                  >
-                    {actionLoading ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <>
-                        <CheckCircle className="w-5 h-5 mr-2" />
-                        Confirm Approval
-                      </>
-                    )}
+                  <Button onClick={handleApprove} disabled={actionLoading || (type === 'withdrawal' && !paymentProofFile)} className="w-full h-12 bg-green-600 hover:bg-green-700">
+                    {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><CheckCircle className="w-5 h-5 mr-2" />Approve</>}
                   </Button>
-
-                  {type === 'withdrawal' && !paymentProofFile && (
-                    <p className="text-xs text-yellow-400 text-center">
-                      * Payment proof screenshot is required
-                    </p>
-                  )}
                 </div>
               )}
 
-              {/* Reject Mode */}
+              {/* Reject Form */}
               {actionMode === 'reject' && (
                 <div className="space-y-4">
-                  <div className="space-y-2">
+                  <div>
                     <Label className="text-slate-300">Rejection Reason (Required)</Label>
-                    <Textarea
-                      value={rejectionReason}
-                      onChange={(e) => setRejectionReason(e.target.value)}
-                      className="bg-slate-800 border-slate-700 text-white rounded-xl min-h-[100px]"
-                      placeholder="Explain why this is being rejected..."
-                    />
+                    <Textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} className="bg-slate-800 border-slate-700 text-white mt-1" placeholder="Explain why..." />
                   </div>
-
-                  <Button
-                    onClick={handleReject}
-                    disabled={actionLoading || !rejectionReason.trim()}
-                    className="w-full h-14 bg-red-600 hover:bg-red-700 text-white text-lg font-semibold rounded-2xl disabled:opacity-50"
-                  >
-                    {actionLoading ? (
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                    ) : (
-                      <>
-                        <XCircle className="w-5 h-5 mr-2" />
-                        Confirm Rejection
-                      </>
-                    )}
+                  <Button onClick={handleReject} disabled={actionLoading || !rejectionReason.trim()} className="w-full h-12 bg-red-600 hover:bg-red-700">
+                    {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><XCircle className="w-5 h-5 mr-2" />Reject</>}
                   </Button>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Mobile Bottom Sheet */}
+          <div className="md:hidden">
+            <div className="fixed inset-0 bg-black/70 z-[60]" onClick={handleCloseModal} />
+            <div className="fixed bottom-0 left-0 right-0 z-[70] bg-[#0f1419] border-t border-slate-800 rounded-t-3xl max-h-[90vh] overflow-y-auto safe-area-bottom animate-slideUp">
+              <div className="p-4">
+                <div className="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4" />
+
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`p-2.5 rounded-xl ${actionMode === 'approve' ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
+                      {actionMode === 'approve' ? <CheckCircle className="w-5 h-5 text-green-400" /> : <XCircle className="w-5 h-5 text-red-400" />}
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-white">
+                        {actionMode === 'approve' ? 'Approve' : 'Reject'} {type === 'deposit' ? 'Deposit' : 'Withdrawal'}
+                      </h3>
+                      <p className="text-xs text-slate-500">{selectedTx.transactionId}</p>
+                    </div>
+                  </div>
+                  <button onClick={handleCloseModal} className="p-2 rounded-xl bg-slate-800 text-slate-400">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="bg-slate-800/50 rounded-2xl p-4 mb-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-slate-500 mb-1">Amount</p>
+                      {type === 'deposit' ? (
+                        <p className="text-2xl font-bold text-green-400">{selectedTx.usdtAmount} USDT</p>
+                      ) : (
+                        <p className="text-2xl font-bold text-red-400">{formatCurrency(selectedTx.inrAmount)}</p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs text-slate-500 mb-1">User</p>
+                      <p className="text-white">{selectedTx.userId?.email}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {actionMode === 'approve' && (
+                  <div className="space-y-4">
+                    {type === 'withdrawal' && (
+                      <div className="space-y-3">
+                        <Label className="text-orange-400 font-semibold flex items-center gap-2">
+                          <Upload className="w-4 h-4" />
+                          Payment Proof (Required)
+                        </Label>
+                        <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" className="hidden" />
+                        {!paymentProofPreview ? (
+                          <button onClick={() => fileInputRef.current?.click()} className="w-full border-2 border-dashed border-orange-500/50 rounded-2xl p-8 text-center">
+                            <Image className="w-10 h-10 text-orange-400 mx-auto mb-3" />
+                            <p className="text-white font-medium">Tap to upload</p>
+                          </button>
+                        ) : (
+                          <div className="space-y-2">
+                            <img src={paymentProofPreview} alt="Preview" className="w-full max-h-48 object-contain rounded-2xl border border-orange-500/30" />
+                            <button onClick={() => { setPaymentProofFile(null); setPaymentProofPreview(null); }} className="text-red-400 text-sm">Remove</button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <Label className="text-slate-300">Admin Note (Optional)</Label>
+                      <Textarea value={adminNote} onChange={(e) => setAdminNote(e.target.value)} className="bg-slate-800 border-slate-700 text-white rounded-xl mt-1" placeholder="Add a note..." />
+                    </div>
+
+                    <Button onClick={handleApprove} disabled={actionLoading || (type === 'withdrawal' && !paymentProofFile)} className="w-full h-14 bg-green-600 hover:bg-green-700 text-lg font-semibold rounded-2xl">
+                      {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><CheckCircle className="w-5 h-5 mr-2" />Confirm Approval</>}
+                    </Button>
+                  </div>
+                )}
+
+                {actionMode === 'reject' && (
+                  <div className="space-y-4">
+                    <div>
+                      <Label className="text-slate-300">Rejection Reason (Required)</Label>
+                      <Textarea value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} className="bg-slate-800 border-slate-700 text-white rounded-xl mt-1 min-h-[100px]" placeholder="Explain why..." />
+                    </div>
+                    <Button onClick={handleReject} disabled={actionLoading || !rejectionReason.trim()} className="w-full h-14 bg-red-600 hover:bg-red-700 text-lg font-semibold rounded-2xl">
+                      {actionLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><XCircle className="w-5 h-5 mr-2" />Confirm Rejection</>}
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </>
