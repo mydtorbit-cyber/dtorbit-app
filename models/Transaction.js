@@ -16,9 +16,17 @@ const transactionSchema = new mongoose.Schema({
     enum: ['deposit', 'withdrawal', 'admin_adjustment'],
     required: true
   },
-  amount: {
+  usdtAmount: {
+    type: Number,
+    required: function() { return this.type === 'deposit'; }
+  },
+  inrAmount: {
     type: Number,
     required: true
+  },
+  conversionRate: {
+    type: Number,
+    required: function() { return this.type === 'deposit'; }
   },
   status: {
     type: String,
