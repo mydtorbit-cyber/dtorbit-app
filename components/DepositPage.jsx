@@ -457,7 +457,7 @@ export default function DepositPage({ onSuccess }) {
             {/* Submit Button */}
             <Button 
               type="submit" 
-              disabled={loading || !amount || amountNum < feeConfig.minDeposit || !transactionHash} 
+              disabled={loading || !amount || amountNum < feeConfig.minDeposit || !transactionHash || !network || !walletAddress} 
               className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 h-12 text-base font-semibold rounded-xl touch-target disabled:opacity-50"
             >
               {loading ? (
