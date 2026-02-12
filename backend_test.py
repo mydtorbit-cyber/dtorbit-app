@@ -331,8 +331,9 @@ class DTOrbitTester:
             "transactionHash": self.generate_transaction_hash()
         }
         
+        # Use multipart form data for deposit
         response = self.make_request("POST", "/deposit", deposit_data, 
-                                   token=self.user_tokens["user_a"])
+                                   token=self.user_tokens["user_a"], files={})
         
         if response["success"] and response["data"].get("success"):
             transaction = response["data"]["transaction"]
