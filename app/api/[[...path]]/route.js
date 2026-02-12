@@ -1045,7 +1045,7 @@ async function handleUpdateSettings(request) {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses, wallets, referral, depositFee } = body;
+    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses, wallets, referral, depositFee, support } = body;
 
     let settings = await Settings.findOne();
     if (!settings) {
@@ -1111,6 +1111,14 @@ async function handleUpdateSettings(request) {
         threshold: depositFee.threshold ?? settings.depositFee?.threshold ?? 500,
         feeAmount: depositFee.feeAmount ?? settings.depositFee?.feeAmount ?? 1.5,
         minDeposit: depositFee.minDeposit ?? settings.depositFee?.minDeposit ?? 2
+      };
+    }
+
+    // Update support contact settings
+    if (support !== undefined) {
+      settings.support = {
+        telegramUsername: support.telegramUsername ?? settings.support?.telegramUsername ?? '',
+        email: support.email ?? settings.support?.email ?? ''
       };
     }
 
