@@ -1503,6 +1503,8 @@ export async function GET(request, { params }) {
       return handleGetSettings(request);
     } else if (path === 'wallet') {
       return handleGetWallet(request);
+    } else if (path === 'referral') {
+      return handleGetReferralData(request);
     } else if (path === 'transactions') {
       return handleGetTransactions(request);
     } else if (path === 'transactions/recent') {
