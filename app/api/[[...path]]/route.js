@@ -245,18 +245,18 @@ async function handleGetWallet(request) {
     if (!wallet) {
       wallet = await Wallet.create({
         userId: user.id,
-        totalBalance: 0,
-        availableBalance: 0,
-        lockedBalance: 0
+        inrTotalBalance: 0,
+        inrAvailableBalance: 0,
+        inrLockedBalance: 0
       });
     }
 
     return NextResponse.json({
       success: true,
       wallet: {
-        totalBalance: wallet.totalBalance,
-        availableBalance: wallet.availableBalance,
-        lockedBalance: wallet.lockedBalance
+        inrTotalBalance: wallet.inrTotalBalance,
+        inrAvailableBalance: wallet.inrAvailableBalance,
+        inrLockedBalance: wallet.inrLockedBalance
       }
     });
   } catch (error) {
