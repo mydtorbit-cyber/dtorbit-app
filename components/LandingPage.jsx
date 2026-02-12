@@ -379,6 +379,46 @@ export default function LandingPage({ onLogin, onRegister }) {
         </div>
       </section>
 
+      {/* ===== CONTACT SUPPORT SECTION ===== */}
+      {telegramUsername && (
+        <section id="contact" className="px-5 py-14 bg-[#080d18]" data-animate>
+          <div className={`
+            max-w-md mx-auto
+            transition-all duration-700 delay-250
+            ${visibleSections['contact'] ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}
+          `}>
+            <div className="bg-gradient-to-br from-blue-500/10 via-cyan-500/5 to-transparent border border-blue-500/20 rounded-3xl p-6 text-center">
+              <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30">
+                <MessageCircle className="w-7 h-7 text-white" />
+              </div>
+              
+              <h3 className="text-xl font-bold text-white mb-2">Need Help?</h3>
+              <p className="text-slate-500 text-sm mb-5">
+                Contact us on Telegram for instant support
+              </p>
+              
+              <a 
+                href={`https://t.me/${telegramUsername}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="
+                  w-full h-12 bg-[#0088cc] hover:bg-[#0077b5]
+                  text-white font-semibold rounded-full
+                  flex items-center justify-center gap-3
+                  active:scale-[0.97] transition-all
+                  shadow-lg shadow-blue-500/20
+                "
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+                </svg>
+                @{telegramUsername}
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ===== FOOTER ===== */}
       <footer className="px-5 py-8 pb-28 md:pb-8 border-t border-white/5 bg-[#050810]">
         <div className="max-w-md mx-auto text-center">
