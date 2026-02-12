@@ -37,6 +37,7 @@ const mobileNavItems = [
 
 // More menu items (for mobile sheet)
 const moreMenuItems = [
+  { id: 'migration', label: 'User Migration', icon: UserPlus },
   { id: 'referral', label: 'Referral System', icon: Gift },
   { id: 'fees', label: 'Fee Settings', icon: Percent },
   { id: 'wallets', label: 'Wallet Addresses', icon: Wallet },
