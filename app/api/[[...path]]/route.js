@@ -986,7 +986,7 @@ async function handleApproveDeposit(request) {
       );
     }
 
-    // Credit INR amount (USDT × Conversion Rate)
+    // Credit INR amount (Net USDT × Conversion Rate)
     wallet.inrTotalBalance += transaction.inrAmount;
     wallet.inrAvailableBalance += transaction.inrAmount;
     wallet.updatedAt = new Date();
@@ -1000,9 +1000,54 @@ async function handleApproveDeposit(request) {
     transaction.updatedAt = new Date();
     await transaction.save();
 
+    // Process Referral Commission
+    const depositUser = await User.findById(transaction.userId);
+    if (depositUser?.referredBy) {
+      const settings = await Settings.findOne();
+      const referralSettings = settings?.referral || { enabled: true, commissionType: 'percentage', commissionValue: 5 };
+      
+      if (referralSettings.enabled) {
+        const referrer = await User.findById(depositUser.referredBy);
+        if (referrer) {
+          // Calculate commission based on credited INR amount
+          let commissionAmount = 0;
+          if (referralSettings.commissionType === 'percentage') {
+            commissionAmount = (transaction.inrAmount * referralSettings.commissionValue) / 100;
+          } else {
+            commissionAmount = referralSettings.commissionValue;
+          }
+          
+          // Round to 2 decimals
+          commissionAmount = Math.round(commissionAmount * 100) / 100;
+          
+          if (commissionAmount > 0) {
+            // Update referrer's balance
+            referrer.totalReferralEarnings += commissionAmount;
+            referrer.referralBalance += commissionAmount;
+            await referrer.save();
+            
+            // Create referral bonus transaction
+            await Transaction.create({
+              transactionId: generateTransactionId('referral'),
+              userId: referrer._id,
+              type: 'referral_bonus',
+              inrAmount: commissionAmount,
+              status: 'completed',
+              sourceUserId: depositUser._id,
+              sourceTransactionId: transaction._id,
+              referralCommissionRate: referralSettings.commissionValue,
+              processedAt: new Date()
+            });
+          }
+        }
+      }
+    }
+
     await logAdminAction(admin.id, 'APPROVE_DEPOSIT', {
       transactionId: transaction.transactionId,
-      usdtAmount: transaction.usdtAmount,
+      originalUsdtAmount: transaction.originalUsdtAmount,
+      transactionFeeUsdt: transaction.transactionFeeUsdt,
+      netUsdtAmount: transaction.netUsdtAmount,
       conversionRate: transaction.conversionRate,
       inrAmount: transaction.inrAmount,
       userId: transaction.userId
