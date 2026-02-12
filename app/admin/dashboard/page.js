@@ -200,11 +200,20 @@ function AdminDashboardContent() {
       
       case 'settings':
         return (
-          <SystemSettings 
-            settings={settings} 
-            onUpdate={handleUpdateSettings} 
-            loading={updateLoading} 
-          />
+          <>
+            <SystemSettings 
+              settings={settings} 
+              onUpdate={handleUpdateSettings} 
+              loading={updateLoading} 
+            />
+            <div className="mt-8">
+              <SupportSettings 
+                settings={settings} 
+                onUpdate={handleUpdateSettings} 
+                loading={updateLoading} 
+              />
+            </div>
+          </>
         );
       
       default:
