@@ -276,9 +276,11 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
               </button>
             )}
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-red-600 rounded-lg flex items-center justify-center">
-                <Shield className="w-4 h-4 text-white" />
-              </div>
+              <img 
+                src="/assets/logo.png" 
+                alt="DT Orbit" 
+                className="h-8 w-auto"
+              />
               <span className="text-white font-semibold">{getPageTitle()}</span>
             </div>
           </div>
