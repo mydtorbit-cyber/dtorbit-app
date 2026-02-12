@@ -1,18 +1,35 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { LogOut, User, Lock, Shield, Smartphone } from 'lucide-react';
+import { LogOut, User, Lock, Shield, Smartphone, MessageCircle, HelpCircle } from 'lucide-react';
 
 export default function SettingsPage({ user, onLogout }) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [telegramUsername, setTelegramUsername] = useState('');
+
+  useEffect(() => {
+    fetchSettings();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      const response = await fetch('/api/settings');
+      if (response.ok) {
+        const data = await response.json();
+        setTelegramUsername(data.settings?.support?.telegramUsername || '');
+      }
+    } catch (error) {
+      console.error('Failed to fetch settings');
+    }
+  };
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
