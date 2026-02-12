@@ -480,8 +480,8 @@ async function handleCreateWithdrawal(request) {
       );
     }
 
-    // Check if user has sufficient balance
-    if (wallet.availableBalance < amount) {
+    // Check if user has sufficient INR balance
+    if (wallet.inrAvailableBalance < amount) {
       return NextResponse.json(
         { error: 'Insufficient balance' },
         { status: 400 }
@@ -495,29 +495,29 @@ async function handleCreateWithdrawal(request) {
 
     if (amount < minWithdrawal) {
       return NextResponse.json(
-        { error: `Minimum withdrawal amount is ${minWithdrawal} USDT` },
+        { error: `Minimum withdrawal amount is ₹${minWithdrawal}` },
         { status: 400 }
       );
     }
 
     if (amount > maxWithdrawal) {
       return NextResponse.json(
-        { error: `Maximum withdrawal amount is ${maxWithdrawal} USDT` },
+        { error: `Maximum withdrawal amount is ₹${maxWithdrawal}` },
         { status: 400 }
       );
     }
 
-    // Deduct from available balance and add to locked balance
-    wallet.availableBalance -= amount;
-    wallet.lockedBalance += amount;
+    // Deduct from available balance and add to locked balance (INR)
+    wallet.inrAvailableBalance -= amount;
+    wallet.inrLockedBalance += amount;
     await wallet.save();
 
-    // Create withdrawal transaction
+    // Create withdrawal transaction (INR amount)
     const transaction = await Transaction.create({
       transactionId: generateTransactionId('withdrawal'),
       userId: user.id,
       type: 'withdrawal',
-      amount,
+      inrAmount: amount,
       status: 'pending',
       payoutMethodId
     });
@@ -527,7 +527,7 @@ async function handleCreateWithdrawal(request) {
       message: 'Withdrawal request submitted successfully',
       transaction: {
         transactionId: transaction.transactionId,
-        amount: transaction.amount,
+        inrAmount: transaction.inrAmount,
         status: transaction.status,
         createdAt: transaction.createdAt
       }
