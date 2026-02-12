@@ -2203,6 +2203,14 @@ async function handleBulkImport(request) {
       users: []
     };
 
+    // OPTIMIZATION: Batch fetch all existing emails to avoid N+1 queries
+    const allEmails = validRows.map(row => row.email.trim().toLowerCase());
+    const existingUsers = await User.find(
+      { email: { $in: allEmails } },
+      { email: 1 }
+    ).lean();
+    const existingEmailSet = new Set(existingUsers.map(u => u.email.toLowerCase()));
+
     // Process each row
     for (const row of validRows) {
       const email = row.email.trim().toLowerCase();
@@ -2211,9 +2219,8 @@ async function handleBulkImport(request) {
       const telegramId = row.telegram_id?.trim() || '';
 
       try {
-        // Check if user already exists
-        const existingUser = await User.findOne({ email });
-        if (existingUser) {
+        // Check if user already exists (using pre-fetched set - O(1) lookup)
+        if (existingEmailSet.has(email)) {
           results.skipped++;
           results.errors.push(`${email}: User already exists`);
           continue;
