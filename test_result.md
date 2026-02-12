@@ -181,6 +181,42 @@ backend:
         agent: "main"
         comment: "GET /api/admin/settings/full returns all settings including referral and depositFee. PUT /api/admin/settings saves them"
 
+  - task: "Wallet network control settings API"
+    implemented: true
+    working: true
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "GET /api/settings returns wallet network status (TRC20/BEP20 enabled/disabled). PUT /api/admin/settings updates wallet enabled/disabled status. All tests passed successfully."
+
+  - task: "Deposit network validation"
+    implemented: true
+    working: true
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "POST /api/deposit correctly validates network enabled status. Returns 'This network is currently disabled.' error when network is disabled. Accepts deposits when network is enabled. All tests passed."
+
+  - task: "Admin wallet network management"
+    implemented: true
+    working: true
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "Admin can successfully enable/disable TRC20 and BEP20 networks via PUT /api/admin/settings. Settings are properly saved and verified. All tests passed."
+
 frontend:
   - task: "Signup form with referral code field"
     implemented: true
