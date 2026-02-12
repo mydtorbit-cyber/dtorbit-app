@@ -37,7 +37,7 @@ async function handleSignup(request) {
   try {
     await connectDB();
     const body = await request.json();
-    const { email, password } = body;
+    const { email, password, referralCode } = body;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -61,18 +61,42 @@ async function handleSignup(request) {
       );
     }
 
+    // Check referral code if provided
+    let referrer = null;
+    if (referralCode && referralCode.trim()) {
+      referrer = await User.findOne({ 
+        referralCode: referralCode.toUpperCase().trim(),
+        role: 'user'
+      });
+      
+      if (!referrer) {
+        return NextResponse.json(
+          { error: 'Invalid referral code' },
+          { status: 400 }
+        );
+      }
+    }
+
     const user = await User.create({
       email,
       password,
-      role: 'user'
+      role: 'user',
+      referredBy: referrer?._id || null
     });
+
+    // Update referrer's referral count
+    if (referrer) {
+      await User.findByIdAndUpdate(referrer._id, {
+        $inc: { referralCount: 1 }
+      });
+    }
 
     // Create wallet for new user
     await Wallet.create({
       userId: user._id,
-      totalBalance: 0,
-      availableBalance: 0,
-      lockedBalance: 0
+      inrTotalBalance: 0,
+      inrAvailableBalance: 0,
+      inrLockedBalance: 0
     });
 
     const token = generateToken(user);
@@ -83,7 +107,8 @@ async function handleSignup(request) {
       user: {
         id: user._id,
         email: user.email,
-        role: user.role
+        role: user.role,
+        referralCode: user.referralCode
       }
     });
   } catch (error) {
