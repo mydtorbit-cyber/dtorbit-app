@@ -315,6 +315,18 @@ function AdminDashboardContent() {
           walletAddresses: {
             TRC20: trc20Wallet,
             BEP20: bep20Wallet
+          },
+          referral: {
+            enabled: referralEnabled,
+            commissionType: referralCommissionType,
+            commissionValue: parseFloat(referralCommissionValue),
+            minWithdrawal: parseFloat(referralMinWithdrawal)
+          },
+          depositFee: {
+            enabled: depositFeeEnabled,
+            threshold: parseFloat(depositFeeThreshold),
+            feeAmount: parseFloat(depositFeeAmount),
+            minDeposit: parseFloat(depositMinAmount)
           }
         })
       });
