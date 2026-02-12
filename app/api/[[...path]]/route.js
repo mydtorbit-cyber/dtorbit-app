@@ -1550,6 +1550,8 @@ export async function POST(request, { params }) {
       return handleCreateDeposit(request);
     } else if (path === 'withdrawal') {
       return handleCreateWithdrawal(request);
+    } else if (path === 'referral/withdraw') {
+      return handleCreateReferralWithdrawal(request);
     } else if (path === 'payout-methods') {
       return handleCreatePayoutMethod(request);
     } else if (path === 'admin/deposit/approve') {
