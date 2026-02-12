@@ -11,6 +11,14 @@ const settingsSchema = new mongoose.Schema({
     required: true,
     default: 50000
   },
+  minWithdrawal: {
+    type: Number,
+    default: 10
+  },
+  maxWithdrawal: {
+    type: Number,
+    default: 10000
+  },
   walletAddresses: {
     TRC20: {
       type: String,
