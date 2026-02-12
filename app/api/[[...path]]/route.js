@@ -1561,6 +1561,8 @@ export async function GET(request, { params }) {
       return handleVerifyToken(request);
     } else if (path === 'settings') {
       return handleGetSettings(request);
+    } else if (path === 'admin/settings/full') {
+      return handleGetFullSettings(request);
     } else if (path === 'wallet') {
       return handleGetWallet(request);
     } else if (path === 'referral') {
