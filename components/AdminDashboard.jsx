@@ -562,8 +562,8 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
     try {
       const token = localStorage.getItem('token');
       const endpoint = transaction.type === 'deposit' 
-        ? `/api/admin/deposit/${transaction.transactionId}/approve`
-        : `/api/admin/withdrawal/${transaction.transactionId}/approve`;
+        ? '/api/admin/deposit/approve'
+        : '/api/admin/withdrawal/approve';
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -571,14 +571,15 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ adminNote })
+        body: JSON.stringify({ transactionId: transaction._id, adminNote })
       });
 
       if (response.ok) {
         toast.success('Approved successfully');
         onUpdate();
       } else {
-        toast.error('Failed to approve');
+        const data = await response.json();
+        toast.error(data.error || 'Failed to approve');
       }
     } catch (error) {
       toast.error('Something went wrong');
@@ -597,8 +598,8 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
     try {
       const token = localStorage.getItem('token');
       const endpoint = transaction.type === 'deposit'
-        ? `/api/admin/deposit/${transaction.transactionId}/reject`
-        : `/api/admin/withdrawal/${transaction.transactionId}/reject`;
+        ? '/api/admin/deposit/reject'
+        : '/api/admin/withdrawal/reject';
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -606,14 +607,15 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ rejectionReason })
+        body: JSON.stringify({ transactionId: transaction._id, rejectionReason })
       });
 
       if (response.ok) {
         toast.success('Rejected');
         onUpdate();
       } else {
-        toast.error('Failed to reject');
+        const data = await response.json();
+        toast.error(data.error || 'Failed to reject');
       }
     } catch (error) {
       toast.error('Something went wrong');
@@ -624,9 +626,9 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
 
   return (
     <Dialog open={true} onOpenChange={onClose}>
-      <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-2xl">
+      <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{transaction.transactionId}</DialogTitle>
+          <DialogTitle className="text-xl">{transaction.transactionId}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
@@ -636,60 +638,145 @@ function TransactionDetailDialog({ transaction, onClose, onUpdate }) {
               <p className="text-white">{transaction.userId?.email}</p>
             </div>
             <div>
-              <p className="text-slate-400">Amount</p>
-              <p className="text-white">{transaction.amount} USDT</p>
-            </div>
-            <div>
               <p className="text-slate-400">Type</p>
-              <p className="text-white">{transaction.type}</p>
+              <p className="text-white capitalize">{transaction.type}</p>
             </div>
             <div>
               <p className="text-slate-400">Status</p>
-              <p className="text-white">{transaction.status}</p>
+              <p className="text-white capitalize">{transaction.status}</p>
+            </div>
+            <div>
+              <p className="text-slate-400">Date</p>
+              <p className="text-white">{new Date(transaction.createdAt).toLocaleString('en-IN')}</p>
             </div>
           </div>
 
+          {/* Deposit specific details */}
+          {transaction.type === 'deposit' && (
+            <div className="bg-slate-800/50 rounded-lg p-4 space-y-2">
+              <h4 className="text-sm font-semibold text-cyan-400">Deposit Details</h4>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-slate-400">Original Amount</p>
+                  <p className="text-white font-bold">{transaction.originalUsdtAmount || transaction.usdtAmount} USDT</p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Transaction Fee</p>
+                  <p className="text-yellow-400 font-bold">{transaction.transactionFeeUsdt || 0} USDT</p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Net Amount</p>
+                  <p className="text-green-400 font-bold">{transaction.netUsdtAmount || transaction.usdtAmount} USDT</p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Conversion Rate</p>
+                  <p className="text-white">₹{transaction.conversionRate}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400">Network</p>
+                  <p className="text-white">{transaction.network}</p>
+                </div>
+                <div>
+                  <p className="text-slate-400">INR Credit</p>
+                  <p className="text-cyan-400 font-bold text-lg">₹{transaction.inrAmount?.toFixed(2)}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Withdrawal specific details */}
+          {transaction.type === 'withdrawal' && (
+            <div className="bg-slate-800/50 rounded-lg p-4">
+              <h4 className="text-sm font-semibold text-orange-400 mb-2">Withdrawal Details</h4>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-slate-400">Amount</p>
+                  <p className="text-orange-400 font-bold text-lg">₹{transaction.inrAmount?.toFixed(2)}</p>
+                </div>
+                {transaction.payoutMethodId && (
+                  <div>
+                    <p className="text-slate-400">Payout Method</p>
+                    <p className="text-white capitalize">{transaction.payoutMethodId.type}</p>
+                  </div>
+                )}
+              </div>
+              {transaction.payoutMethodId?.type === 'bank' && transaction.payoutMethodId.bankDetails && (
+                <div className="mt-3 p-3 bg-slate-700/50 rounded text-sm">
+                  <p className="text-slate-400">Bank: {transaction.payoutMethodId.bankDetails.bankName}</p>
+                  <p className="text-slate-400">A/C: {transaction.payoutMethodId.bankDetails.accountNumber}</p>
+                  <p className="text-slate-400">IFSC: {transaction.payoutMethodId.bankDetails.ifscCode}</p>
+                  <p className="text-slate-400">Name: {transaction.payoutMethodId.bankDetails.accountName}</p>
+                </div>
+              )}
+              {transaction.payoutMethodId?.type === 'upi' && transaction.payoutMethodId.upiDetails && (
+                <div className="mt-3 p-3 bg-slate-700/50 rounded text-sm">
+                  <p className="text-slate-400">UPI ID: {transaction.payoutMethodId.upiDetails.upiId}</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {transaction.transactionHash && (
             <div>
-              <p className="text-slate-400 text-sm">Tx Hash</p>
-              <p className="text-white font-mono text-sm">{transaction.transactionHash}</p>
+              <p className="text-slate-400 text-sm">Transaction Hash</p>
+              <p className="text-white font-mono text-xs break-all bg-slate-800 p-2 rounded">{transaction.transactionHash}</p>
+            </div>
+          )}
+
+          {transaction.screenshot && (
+            <div>
+              <p className="text-slate-400 text-sm mb-2">Screenshot</p>
+              <img 
+                src={transaction.screenshot} 
+                alt="Transaction proof" 
+                className="max-w-full rounded-lg border border-slate-700"
+              />
             </div>
           )}
 
           {transaction.status === 'pending' && (
-            <div className="space-y-4">
+            <div className="space-y-4 pt-4 border-t border-slate-700">
               <div>
-                <Label className="text-slate-300">Admin Note</Label>
+                <Label className="text-slate-300">Admin Note (Optional)</Label>
                 <Textarea
                   value={adminNote}
                   onChange={(e) => setAdminNote(e.target.value)}
                   className="bg-slate-800 border-slate-700 text-white"
                   rows={2}
+                  placeholder="Add any notes..."
                 />
               </div>
               <Button
                 onClick={handleApprove}
                 disabled={loading}
-                className="w-full bg-green-500"
+                className="w-full bg-green-500 hover:bg-green-600"
               >
-                Approve
+                {loading ? 'Processing...' : 'Approve'}
               </Button>
               <div>
-                <Label className="text-slate-300">Rejection Reason</Label>
+                <Label className="text-slate-300">Rejection Reason (Required for rejection)</Label>
                 <Textarea
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   className="bg-slate-800 border-slate-700 text-white"
                   rows={2}
+                  placeholder="Why are you rejecting this?"
                 />
               </div>
               <Button
                 onClick={handleReject}
                 disabled={loading || !rejectionReason.trim()}
-                className="w-full bg-red-500"
+                className="w-full bg-red-500 hover:bg-red-600"
               >
-                Reject
+                {loading ? 'Processing...' : 'Reject'}
               </Button>
+            </div>
+          )}
+
+          {transaction.rejectionReason && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+              <p className="text-red-400 text-sm font-semibold">Rejection Reason:</p>
+              <p className="text-white">{transaction.rejectionReason}</p>
             </div>
           )}
         </div>
