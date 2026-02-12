@@ -1237,6 +1237,8 @@ export async function GET(request, { params }) {
   try {
     if (path === 'auth/me') {
       return handleGetMe(request);
+    } else if (path === 'auth/verify') {
+      return handleVerifyToken(request);
     } else if (path === 'settings') {
       return handleGetSettings(request);
     } else if (path === 'wallet') {
@@ -1253,6 +1255,8 @@ export async function GET(request, { params }) {
       return handleGetAdminStats(request);
     } else if (path === 'admin/logs') {
       return handleGetAdminLogs(request);
+    } else if (path === 'admin/users') {
+      return handleGetAdminUsers(request);
     }
 
     return NextResponse.json(
