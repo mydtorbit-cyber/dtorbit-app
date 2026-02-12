@@ -2003,6 +2003,321 @@ async function handleAdminUserAction(request) {
   }
 }
 
+// ============= BULK MIGRATION ROUTES =============
+
+// Send welcome email with temporary password
+async function sendWelcomeEmail(email, fullName, tempPassword) {
+  if (!resend) {
+    console.log('Resend not configured, skipping email');
+    return { success: false, error: 'Email service not configured' };
+  }
+
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://dtorbit.com';
+  const fromEmail = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: `DT Orbit <${fromEmail}>`,
+      to: email,
+      subject: `Welcome to DT Orbit - Your Account is Ready!`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        </head>
+        <body style="margin: 0; padding: 0; background-color: #0a0f1c; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #0a0f1c; padding: 40px 20px;">
+            <tr>
+              <td align="center">
+                <table width="100%" style="max-width: 500px; background: linear-gradient(135deg, #1a1f2e 0%, #0f1419 100%); border-radius: 16px; border: 1px solid #2a3441; overflow: hidden;">
+                  <!-- Header -->
+                  <tr>
+                    <td style="padding: 32px 32px 24px; text-align: center; border-bottom: 1px solid #2a3441;">
+                      <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">🚀 DT Orbit</h1>
+                      <p style="margin: 8px 0 0; color: #64748b; font-size: 14px;">P2P USDT Exchange</p>
+                    </td>
+                  </tr>
+                  
+                  <!-- Content -->
+                  <tr>
+                    <td style="padding: 32px;">
+                      <p style="margin: 0 0 16px; color: #ffffff; font-size: 18px; font-weight: 600;">
+                        Welcome${fullName ? `, ${fullName}` : ''}! 👋
+                      </p>
+                      <p style="margin: 0 0 24px; color: #94a3b8; font-size: 14px; line-height: 1.6;">
+                        Your account has been successfully migrated to our new platform. Use the credentials below to log in:
+                      </p>
+                      
+                      <!-- Credentials Box -->
+                      <table width="100%" style="background-color: #0f1419; border: 1px solid #2a3441; border-radius: 12px; margin-bottom: 24px;">
+                        <tr>
+                          <td style="padding: 20px;">
+                            <p style="margin: 0 0 8px; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Email</p>
+                            <p style="margin: 0 0 16px; color: #ffffff; font-size: 16px; font-weight: 500;">${email}</p>
+                            
+                            <p style="margin: 0 0 8px; color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 1px;">Temporary Password</p>
+                            <p style="margin: 0; padding: 12px 16px; background-color: #1e293b; border-radius: 8px; color: #fbbf24; font-size: 18px; font-weight: 700; font-family: monospace; letter-spacing: 1px;">${tempPassword}</p>
+                          </td>
+                        </tr>
+                      </table>
+                      
+                      <!-- Warning -->
+                      <table width="100%" style="background-color: #451a03; border: 1px solid #92400e; border-radius: 12px; margin-bottom: 24px;">
+                        <tr>
+                          <td style="padding: 16px;">
+                            <p style="margin: 0; color: #fbbf24; font-size: 13px; line-height: 1.5;">
+                              ⚠️ <strong>Important:</strong> For your security, you will be required to change this password immediately after your first login.
+                            </p>
+                          </td>
+                        </tr>
+                      </table>
+                      
+                      <!-- CTA Button -->
+                      <table width="100%" cellpadding="0" cellspacing="0">
+                        <tr>
+                          <td align="center">
+                            <a href="${baseUrl}" style="display: inline-block; padding: 16px 32px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #000000; font-size: 16px; font-weight: 700; text-decoration: none; border-radius: 12px;">
+                              Login Now →
+                            </a>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  
+                  <!-- Footer -->
+                  <tr>
+                    <td style="padding: 24px 32px; border-top: 1px solid #2a3441; text-align: center;">
+                      <p style="margin: 0; color: #64748b; font-size: 12px;">
+                        Need help? Contact our support team on Telegram.
+                      </p>
+                      <p style="margin: 8px 0 0; color: #475569; font-size: 11px;">
+                        © ${new Date().getFullYear()} DT Orbit. All rights reserved.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>
+      `
+    });
+
+    if (error) {
+      console.error('Email send error:', error);
+      return { success: false, error: error.message };
+    }
+
+    return { success: true, messageId: data?.id };
+  } catch (error) {
+    console.error('Email send exception:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+// Handle bulk import from CSV
+async function handleBulkImport(request) {
+  try {
+    await connectDB();
+    const admin = requireAdmin(request);
+
+    const formData = await request.formData();
+    const csvFile = formData.get('csvFile');
+    const sendEmails = formData.get('sendEmails') === 'true';
+
+    if (!csvFile || csvFile.size === 0) {
+      return NextResponse.json(
+        { error: 'CSV file is required' },
+        { status: 400 }
+      );
+    }
+
+    // Read CSV content
+    const csvText = await csvFile.text();
+    
+    // Parse CSV
+    const parseResult = Papa.parse(csvText, {
+      header: true,
+      skipEmptyLines: true,
+      transformHeader: (header) => header.trim().toLowerCase().replace(/\s+/g, '_')
+    });
+
+    if (parseResult.errors.length > 0) {
+      return NextResponse.json(
+        { error: 'CSV parsing error: ' + parseResult.errors[0].message },
+        { status: 400 }
+      );
+    }
+
+    const rows = parseResult.data;
+    
+    // Filter rows with valid emails and approved status
+    const validRows = rows.filter(row => {
+      const email = row.email?.trim();
+      const status = row.status?.toLowerCase().trim();
+      return email && email.includes('@') && status === 'approved';
+    });
+
+    if (validRows.length === 0) {
+      return NextResponse.json(
+        { error: 'No valid approved users found in CSV' },
+        { status: 400 }
+      );
+    }
+
+    const results = {
+      total: validRows.length,
+      created: 0,
+      skipped: 0,
+      emailsSent: 0,
+      emailsFailed: 0,
+      errors: [],
+      users: []
+    };
+
+    // Process each row
+    for (const row of validRows) {
+      const email = row.email.trim().toLowerCase();
+      const fullName = row.full_name?.trim() || '';
+      const phone = row.phone?.trim() || '';
+      const telegramId = row.telegram_id?.trim() || '';
+
+      try {
+        // Check if user already exists
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+          results.skipped++;
+          results.errors.push(`${email}: User already exists`);
+          continue;
+        }
+
+        // Generate temporary password
+        const tempPassword = generateTempPassword();
+        const hashedPassword = await bcrypt.hash(tempPassword, 12);
+
+        // Create user with migration flags
+        const newUser = new User({
+          email,
+          password: hashedPassword,
+          role: 'user',
+          forcePasswordChange: true,
+          isMigrated: true,
+          migrationStatus: 'pending',
+          migratedAt: new Date(),
+          fullName,
+          phone,
+          telegramId
+        });
+
+        // Save user (this will trigger referral code generation)
+        await newUser.save();
+
+        // Create wallet for new user
+        await Wallet.create({
+          userId: newUser._id,
+          inrTotalBalance: 0,
+          inrAvailableBalance: 0,
+          inrLockedBalance: 0
+        });
+
+        results.created++;
+        results.users.push({
+          email,
+          fullName,
+          tempPassword: sendEmails ? '[SENT VIA EMAIL]' : tempPassword,
+          referralCode: newUser.referralCode
+        });
+
+        // Send welcome email if enabled
+        if (sendEmails && resend) {
+          const emailResult = await sendWelcomeEmail(email, fullName, tempPassword);
+          if (emailResult.success) {
+            results.emailsSent++;
+            // Update migration status
+            await User.findByIdAndUpdate(newUser._id, { migrationStatus: 'email_sent' });
+          } else {
+            results.emailsFailed++;
+            results.errors.push(`${email}: Email failed - ${emailResult.error}`);
+          }
+          
+          // Rate limit: wait 500ms between emails
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+
+      } catch (error) {
+        results.errors.push(`${email}: ${error.message}`);
+      }
+    }
+
+    // Log admin action
+    await logAdminAction(admin.id, 'BULK_USER_IMPORT', {
+      totalProcessed: results.total,
+      created: results.created,
+      skipped: results.skipped,
+      emailsSent: results.emailsSent
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Migration completed: ${results.created} users created, ${results.skipped} skipped`,
+      results
+    });
+
+  } catch (error) {
+    console.error('Bulk import error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Bulk import failed' },
+      { status: 500 }
+    );
+  }
+}
+
+// Get migration statistics
+async function handleGetMigrationStats(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const totalMigrated = await User.countDocuments({ isMigrated: true });
+    const pendingPasswordChange = await User.countDocuments({ 
+      isMigrated: true, 
+      forcePasswordChange: true 
+    });
+    const completedMigration = await User.countDocuments({ 
+      isMigrated: true, 
+      forcePasswordChange: false 
+    });
+
+    const byStatus = await User.aggregate([
+      { $match: { isMigrated: true } },
+      { $group: { _id: '$migrationStatus', count: { $sum: 1 } } }
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      stats: {
+        totalMigrated,
+        pendingPasswordChange,
+        completedMigration,
+        byStatus: byStatus.reduce((acc, item) => {
+          acc[item._id || 'unknown'] = item.count;
+          return acc;
+        }, {})
+      }
+    });
+  } catch (error) {
+    console.error('Get migration stats error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to get stats' },
+      { status: 500 }
+    );
+  }
+}
+
 // ============= ROUTE HANDLER =============
 
 export async function GET(request, { params }) {
