@@ -16,7 +16,8 @@ import {
   FeeSettings, 
   WalletSettings, 
   EmailSettings, 
-  SystemSettings 
+  SystemSettings,
+  SupportSettings
 } from '@/components/admin/SettingsComponents';
 
 function AdminDashboardContent() {
