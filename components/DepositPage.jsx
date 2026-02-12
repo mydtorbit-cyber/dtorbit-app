@@ -369,33 +369,62 @@ export default function DepositPage({ onSuccess }) {
               </div>
             </div>
 
-            {/* Wallet Address */}
-            <div className="p-4 bg-slate-800/50 rounded-xl border border-slate-700">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-sm text-slate-400">Send USDT to:</p>
-                <span className="text-xs bg-cyan-500/20 text-cyan-400 px-2 py-1 rounded-lg">
-                  {network}
-                </span>
+            {/* Wallet Address with QR Code */}
+            {network && walletAddress && (
+              <div className="p-4 bg-slate-800/50 rounded-xl border border-slate-700">
+                {/* Network Badge */}
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-sm text-slate-400">Send USDT to:</p>
+                  <span className={`text-xs px-2 py-1 rounded-lg flex items-center gap-1.5 ${
+                    network === 'TRC20' 
+                      ? 'bg-red-500/20 text-red-400' 
+                      : 'bg-yellow-500/20 text-yellow-400'
+                  }`}>
+                    <div className={`w-1.5 h-1.5 rounded-full ${network === 'TRC20' ? 'bg-red-500' : 'bg-yellow-500'}`}></div>
+                    {network} ({network === 'TRC20' ? 'TRON' : 'BSC'})
+                  </span>
+                </div>
+                
+                {/* QR Code */}
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 bg-white rounded-xl">
+                    <QRCodeSVG 
+                      value={walletAddress} 
+                      size={140}
+                      level="H"
+                      includeMargin={false}
+                    />
+                  </div>
+                </div>
+                
+                {/* Verification Label */}
+                <div className="text-center mb-3">
+                  <p className="text-xs text-yellow-400 font-medium">
+                    ⚠️ Only send USDT to this exact address
+                  </p>
+                </div>
+                
+                {/* Address with Copy */}
+                <div className="flex items-center gap-2">
+                  <p className="flex-1 text-white font-mono text-xs break-all bg-slate-900/50 p-3 rounded-lg">
+                    {walletAddress}
+                  </p>
+                  <Button 
+                    type="button" 
+                    size="sm" 
+                    variant="ghost" 
+                    onClick={copyAddress}
+                    className="shrink-0 h-10 w-10 p-0 hover:bg-cyan-500/20"
+                  >
+                    {copied ? (
+                      <Check className="w-4 h-4 text-green-400" />
+                    ) : (
+                      <Copy className="w-4 h-4 text-cyan-400" />
+                    )}
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <p className="flex-1 text-white font-mono text-sm break-all bg-slate-900/50 p-3 rounded-lg">
-                  {walletAddress}
-                </p>
-                <Button 
-                  type="button" 
-                  size="sm" 
-                  variant="ghost" 
-                  onClick={copyAddress}
-                  className="shrink-0 h-10 w-10 p-0 hover:bg-cyan-500/20"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-green-400" />
-                  ) : (
-                    <Copy className="w-4 h-4 text-cyan-400" />
-                  )}
-                </Button>
-              </div>
-            </div>
+            )}
 
             {/* Transaction Hash */}
             <div>
