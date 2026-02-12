@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const DB_NAME = process.env.DB_NAME;
+const MONGO_URL = process.env.MONGO_URL || process.env.MONGO_URI;
 
 const transactionSchema = new mongoose.Schema({
   transactionId: { type: String, required: true, unique: true },

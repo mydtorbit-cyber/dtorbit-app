@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const DB_NAME = process.env.DB_NAME;
+const MONGO_URL = process.env.MONGO_URL || process.env.MONGO_URI;
 
 const payoutMethodSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

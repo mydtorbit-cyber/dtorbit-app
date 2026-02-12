@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
 const DB_NAME = process.env.DB_NAME;
+const MONGO_URL = process.env.MONGO_URL || process.env.MONGO_URI;
 
 const userSchema = new mongoose.Schema({
   email: {
