@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowUpRight, Wallet, CreditCard, Building2, AlertCircle, Loader2, Info, Plus } from 'lucide-react';
+import { ArrowUpRight, Wallet, CreditCard, Building2, AlertCircle, Loader2, Info, Plus, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function WithdrawPage() {
+export default function WithdrawPage({ onNavigate, onSuccess }) {
   const [amount, setAmount] = useState('');
   const [payoutMethodId, setPayoutMethodId] = useState('');
   const [payoutMethods, setPayoutMethods] = useState([]);
@@ -16,6 +16,8 @@ export default function WithdrawPage() {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dataLoading, setDataLoading] = useState(true);
+  const [submitted, setSubmitted] = useState(false);
+  const [submittedData, setSubmittedData] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -38,8 +40,8 @@ export default function WithdrawPage() {
       });
       if (methodsRes.ok) {
         const data = await methodsRes.json();
-        setPayoutMethods(data.payoutMethods);
-        if (data.payoutMethods.length > 0) {
+        setPayoutMethods(data.payoutMethods || []);
+        if (data.payoutMethods && data.payoutMethods.length > 0) {
           setPayoutMethodId(data.payoutMethods[0]._id);
         }
       }
@@ -99,9 +101,14 @@ export default function WithdrawPage() {
       const data = await response.json();
 
       if (response.ok) {
+        const selectedMethod = payoutMethods.find(m => m._id === payoutMethodId);
+        setSubmitted(true);
+        setSubmittedData({
+          transactionId: data.transaction?.transactionId,
+          amount: amountNum,
+          method: selectedMethod
+        });
         toast.success('Withdrawal request submitted!');
-        setAmount('');
-        fetchData();
       } else {
         toast.error(data.error || 'Failed to submit withdrawal');
       }
@@ -130,11 +137,88 @@ export default function WithdrawPage() {
     setAmount(max.toString());
   };
 
+  const resetForm = () => {
+    setSubmitted(false);
+    setSubmittedData(null);
+    setAmount('');
+    fetchData();
+  };
+
   if (dataLoading) {
     return (
       <div className="space-y-4">
         <div className="h-32 skeleton rounded-xl"></div>
         <div className="h-64 skeleton rounded-xl"></div>
+      </div>
+    );
+  }
+
+  // Success State
+  if (submitted && submittedData) {
+    return (
+      <div className="space-y-4 md:space-y-6">
+        <Card className="bg-green-500/10 border-green-500/30">
+          <CardContent className="py-8">
+            <div className="flex flex-col items-center text-center">
+              <div className="p-4 bg-green-500/20 rounded-full mb-4">
+                <CheckCircle className="w-12 h-12 text-green-400" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Withdrawal Submitted!</h2>
+              <p className="text-green-400/70 text-sm mb-6">
+                Your withdrawal request has been submitted and is pending admin approval.
+              </p>
+              
+              <div className="w-full max-w-sm space-y-3">
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">Transaction ID</p>
+                  <p className="text-white font-mono text-sm">{submittedData.transactionId}</p>
+                </div>
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">Amount</p>
+                  <p className="text-red-400 font-bold text-xl">{formatCurrency(submittedData.amount)}</p>
+                </div>
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">Payout To</p>
+                  {submittedData.method?.type === 'bank' ? (
+                    <div>
+                      <p className="text-white font-semibold">{submittedData.method.bankDetails?.bankName}</p>
+                      <p className="text-slate-400 text-sm">A/C: ••••{submittedData.method.bankDetails?.accountNumber?.slice(-4)}</p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p className="text-white font-semibold">UPI</p>
+                      <p className="text-slate-400 text-sm">{submittedData.method?.upiDetails?.upiId}</p>
+                    </div>
+                  )}
+                </div>
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
+                  <p className="text-yellow-400 text-sm">
+                    ⏳ Status: <span className="font-bold">PENDING</span>
+                  </p>
+                  <p className="text-yellow-400/70 text-xs mt-1">
+                    Amount has been locked. INR will be sent after admin approval.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-6">
+                <Button
+                  onClick={resetForm}
+                  variant="outline"
+                  className="border-slate-700 text-slate-300"
+                >
+                  New Withdrawal
+                </Button>
+                <Button
+                  onClick={onSuccess}
+                  className="bg-gradient-to-r from-cyan-500 to-blue-500"
+                >
+                  View History
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -188,7 +272,7 @@ export default function WithdrawPage() {
                 Please add a bank account or UPI ID to withdraw funds
               </p>
               <Button 
-                onClick={() => window.dispatchEvent(new CustomEvent('navigate', { detail: 'payout-methods' }))}
+                onClick={() => onNavigate && onNavigate('payout-methods')}
                 className="bg-yellow-500 hover:bg-yellow-600 text-black font-semibold"
               >
                 <Plus className="w-4 h-4 mr-2" />
