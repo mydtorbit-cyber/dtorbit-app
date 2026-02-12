@@ -1793,22 +1793,40 @@ async function handleGetAdminUsers(request) {
     await connectDB();
     requireAdmin(request);
 
-    const users = await User.find({ role: 'user' })
-      .select('email referralCode referredBy referralBalance totalReferralEarnings createdAt status')
-      .sort({ createdAt: -1 });
-
-    // Get wallet info for each user
-    const usersWithWallet = await Promise.all(users.map(async (user) => {
-      const wallet = await Wallet.findOne({ userId: user._id });
-      return {
-        ...user.toObject(),
-        wallet: wallet ? {
-          inrTotalBalance: wallet.inrTotalBalance,
-          inrAvailableBalance: wallet.inrAvailableBalance,
-          inrLockedBalance: wallet.inrLockedBalance
-        } : null
-      };
-    }));
+    // Use aggregation with $lookup to avoid N+1 query problem
+    const usersWithWallet = await User.aggregate([
+      { $match: { role: 'user' } },
+      { $sort: { createdAt: -1 } },
+      {
+        $lookup: {
+          from: 'wallets',
+          localField: '_id',
+          foreignField: 'userId',
+          as: 'walletData'
+        }
+      },
+      { $unwind: { path: '$walletData', preserveNullAndEmptyArrays: true } },
+      {
+        $project: {
+          email: 1,
+          referralCode: 1,
+          referredBy: 1,
+          referralBalance: 1,
+          totalReferralEarnings: 1,
+          createdAt: 1,
+          status: 1,
+          isMigrated: 1,
+          migrationStatus: 1,
+          forcePasswordChange: 1,
+          fullName: 1,
+          wallet: {
+            inrTotalBalance: '$walletData.inrTotalBalance',
+            inrAvailableBalance: '$walletData.inrAvailableBalance',
+            inrLockedBalance: '$walletData.inrLockedBalance'
+          }
+        }
+      }
+    ]);
 
     return NextResponse.json({
       success: true,
