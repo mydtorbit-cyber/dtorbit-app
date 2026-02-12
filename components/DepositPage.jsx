@@ -40,7 +40,13 @@ export default function DepositPage({ onSuccess }) {
 
   const walletAddress = settings?.walletAddresses?.[network] || 'Not configured';
   const usdtRate = settings?.usdtBuyRate || 0;
-  const estimatedINR = amount ? (parseFloat(amount) * usdtRate).toFixed(2) : '0.00';
+  
+  // Fee calculation
+  const feeConfig = settings?.depositFee || { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 };
+  const amountNum = parseFloat(amount) || 0;
+  const transactionFee = feeConfig.enabled && amountNum > 0 && amountNum < feeConfig.threshold ? feeConfig.feeAmount : 0;
+  const netUsdt = Math.max(0, amountNum - transactionFee);
+  const estimatedINR = (netUsdt * usdtRate).toFixed(2);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -70,9 +76,11 @@ export default function DepositPage({ onSuccess }) {
         setSubmitted(true);
         setSubmittedData({
           transactionId: data.transaction?.transactionId,
-          usdtAmount: amount,
-          inrAmount: estimatedINR,
-          rate: usdtRate,
+          originalUsdtAmount: data.transaction?.originalUsdtAmount || amount,
+          transactionFeeUsdt: data.transaction?.transactionFeeUsdt || transactionFee,
+          netUsdtAmount: data.transaction?.netUsdtAmount || netUsdt,
+          inrAmount: data.transaction?.inrAmount || estimatedINR,
+          rate: data.transaction?.conversionRate || usdtRate,
           network: network
         });
         toast.success('Deposit request submitted successfully!');
@@ -132,20 +140,34 @@ export default function DepositPage({ onSuccess }) {
                   <p className="text-xs text-slate-400 mb-1">Transaction ID</p>
                   <p className="text-white font-mono text-sm">{submittedData.transactionId}</p>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-slate-900/50 rounded-xl p-4 text-left">
-                    <p className="text-xs text-slate-400 mb-1">USDT Amount</p>
-                    <p className="text-white font-bold">{submittedData.usdtAmount} USDT</p>
+                
+                {/* Fee Breakdown */}
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 text-sm">Deposit Amount</span>
+                    <span className="text-white font-semibold">{submittedData.originalUsdtAmount} USDT</span>
                   </div>
-                  <div className="bg-slate-900/50 rounded-xl p-4 text-left">
-                    <p className="text-xs text-slate-400 mb-1">Rate</p>
-                    <p className="text-white font-bold">₹{submittedData.rate}</p>
+                  {submittedData.transactionFeeUsdt > 0 && (
+                    <div className="flex justify-between text-red-400">
+                      <span className="text-sm">Transaction Fee</span>
+                      <span className="font-semibold">-{submittedData.transactionFeeUsdt} USDT</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between border-t border-slate-700 pt-2">
+                    <span className="text-slate-400 text-sm">Net USDT</span>
+                    <span className="text-cyan-400 font-bold">{submittedData.netUsdtAmount} USDT</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 text-sm">Rate</span>
+                    <span className="text-white">₹{submittedData.rate}/USDT</span>
                   </div>
                 </div>
-                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
-                  <p className="text-xs text-slate-400 mb-1">Expected INR Credit</p>
-                  <p className="text-green-400 font-bold text-xl">₹{submittedData.inrAmount}</p>
+                
+                <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">INR to be Credited</p>
+                  <p className="text-green-400 font-bold text-2xl">₹{parseFloat(submittedData.inrAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                 </div>
+                
                 <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
                   <p className="text-yellow-400 text-sm">
                     ⏳ Status: <span className="font-bold">PENDING</span>
@@ -186,10 +208,24 @@ export default function DepositPage({ onSuccess }) {
         <p className="text-slate-400 mt-1">Add funds to your wallet</p>
       </div>
 
-      {/* Rate Info Card */}
+      {/* Fee Notice */}
+      {feeConfig.enabled && (
+        <div className="flex items-start gap-3 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+          <Info className="w-5 h-5 text-blue-400 shrink-0 mt-0.5" />
+          <div>
+            <p className="text-blue-400 font-medium text-sm">Transaction Fee</p>
+            <p className="text-blue-400/70 text-xs mt-1">
+              {feeConfig.feeAmount} USDT fee applicable for deposits below {feeConfig.threshold} USDT. 
+              Minimum deposit: {feeConfig.minDeposit} USDT
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Rate & Fee Calculator Card */}
       <Card className="bg-gradient-to-r from-cyan-500/10 to-blue-500/10 border-cyan-500/30">
         <CardContent className="py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-cyan-500/20 rounded-xl">
                 <ArrowDownRight className="w-5 h-5 text-cyan-400" />
@@ -199,13 +235,31 @@ export default function DepositPage({ onSuccess }) {
                 <p className="text-lg font-bold text-white">₹{usdtRate} / USDT</p>
               </div>
             </div>
-            {amount && (
-              <div className="text-right">
-                <p className="text-xs text-slate-400">You'll receive</p>
-                <p className="text-lg font-bold text-green-400">≈ ₹{estimatedINR}</p>
-              </div>
-            )}
           </div>
+          
+          {/* Fee Breakdown */}
+          {amountNum > 0 && (
+            <div className="bg-slate-900/50 rounded-lg p-3 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-400">Deposit Amount</span>
+                <span className="text-white">{amountNum} USDT</span>
+              </div>
+              {transactionFee > 0 && (
+                <div className="flex justify-between text-red-400">
+                  <span>Fee (below {feeConfig.threshold} USDT)</span>
+                  <span>-{transactionFee} USDT</span>
+                </div>
+              )}
+              <div className="flex justify-between border-t border-slate-700 pt-2">
+                <span className="text-slate-400">Net USDT</span>
+                <span className="text-cyan-400 font-semibold">{netUsdt.toFixed(2)} USDT</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">You'll receive</span>
+                <span className="text-green-400 font-bold text-lg">≈ ₹{estimatedINR}</span>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -222,13 +276,16 @@ export default function DepositPage({ onSuccess }) {
               <Input
                 type="number"
                 step="0.01"
-                min="1"
+                min={feeConfig.minDeposit}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                placeholder="Enter USDT amount"
+                placeholder={`Min ${feeConfig.minDeposit} USDT`}
                 className="bg-slate-800 border-slate-700 text-white h-12 text-base rounded-xl"
               />
+              {amountNum > 0 && amountNum < feeConfig.minDeposit && (
+                <p className="text-xs text-red-400 mt-1">Minimum deposit is {feeConfig.minDeposit} USDT</p>
+              )}
             </div>
 
             {/* Network Selection */}
@@ -314,7 +371,7 @@ export default function DepositPage({ onSuccess }) {
             {/* Submit Button */}
             <Button 
               type="submit" 
-              disabled={loading || !amount || !transactionHash} 
+              disabled={loading || !amount || amountNum < feeConfig.minDeposit || !transactionHash} 
               className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 h-12 text-base font-semibold rounded-xl touch-target disabled:opacity-50"
             >
               {loading ? (
@@ -327,36 +384,6 @@ export default function DepositPage({ onSuccess }) {
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-
-      {/* Instructions */}
-      <Card className="bg-slate-900/50 border-slate-800">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-white text-lg flex items-center gap-2">
-            <Info className="w-5 h-5 text-cyan-400" />
-            How it works
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {[
-              { step: 1, title: 'Select Network', desc: 'Choose TRC20 or BEP20 based on your wallet' },
-              { step: 2, title: 'Send USDT', desc: 'Transfer USDT to the address shown above' },
-              { step: 3, title: 'Submit Hash', desc: 'Paste your transaction hash for verification' },
-              { step: 4, title: 'Get INR Credit', desc: 'After approval, INR will be credited to your wallet' },
-            ].map((item) => (
-              <div key={item.step} className="flex gap-3">
-                <div className="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-sm">
-                  {item.step}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-white text-sm">{item.title}</h3>
-                  <p className="text-slate-400 text-xs">{item.desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
         </CardContent>
       </Card>
 
