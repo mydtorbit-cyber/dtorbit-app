@@ -487,15 +487,28 @@ async function handleCreateDeposit(request) {
     const user = requireAuth(request);
 
     const formData = await request.formData();
-    const amount = parseFloat(formData.get('amount'));
+    const originalAmount = parseFloat(formData.get('amount'));
     const network = formData.get('network');
     const transactionHash = formData.get('transactionHash');
     const screenshot = formData.get('screenshot');
 
-    // Validation
-    if (!amount || amount <= 0) {
+    // Get settings for wallet address, conversion rate, and fee config
+    const settings = await Settings.findOne();
+    if (!settings) {
       return NextResponse.json(
-        { error: 'Invalid amount' },
+        { error: 'System settings not configured' },
+        { status: 500 }
+      );
+    }
+
+    // Fee configuration
+    const feeConfig = settings.depositFee || { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 };
+    const minDeposit = feeConfig.minDeposit || 2;
+
+    // Validation
+    if (!originalAmount || originalAmount < minDeposit) {
+      return NextResponse.json(
+        { error: `Minimum deposit amount is ${minDeposit} USDT` },
         { status: 400 }
       );
     }
@@ -514,21 +527,29 @@ async function handleCreateDeposit(request) {
       );
     }
 
+    // Calculate fee
+    let transactionFeeUsdt = 0;
+    if (feeConfig.enabled && originalAmount < feeConfig.threshold) {
+      transactionFeeUsdt = feeConfig.feeAmount;
+    }
+
+    // Calculate net USDT after fee
+    const netUsdtAmount = originalAmount - transactionFeeUsdt;
+    
+    // Prevent negative net amount
+    if (netUsdtAmount <= 0) {
+      return NextResponse.json(
+        { error: `Deposit amount must be greater than ${transactionFeeUsdt} USDT (fee amount)` },
+        { status: 400 }
+      );
+    }
+
     // Check for duplicate transaction hash
     const existingTx = await Transaction.findOne({ transactionHash: transactionHash.trim() });
     if (existingTx) {
       return NextResponse.json(
         { error: 'This transaction hash has already been submitted' },
         { status: 400 }
-      );
-    }
-
-    // Get settings for wallet address and conversion rate
-    const settings = await Settings.findOne();
-    if (!settings) {
-      return NextResponse.json(
-        { error: 'System settings not configured' },
-        { status: 500 }
       );
     }
 
@@ -542,7 +563,8 @@ async function handleCreateDeposit(request) {
 
     // Lock conversion rate at deposit time
     const conversionRate = settings.usdtBuyRate;
-    const inrAmount = amount * conversionRate;
+    // Calculate INR based on NET USDT (after fee deduction)
+    const inrAmount = netUsdtAmount * conversionRate;
 
     // Handle screenshot upload
     let screenshotPath = null;
@@ -557,12 +579,15 @@ async function handleCreateDeposit(request) {
       screenshotPath = await saveUploadedFile(screenshot, 'screenshots');
     }
 
-    // Create deposit transaction with USDT amount, conversion rate, and INR amount
+    // Create deposit transaction with fee breakdown
     const transaction = await Transaction.create({
       transactionId: generateTransactionId('deposit'),
       userId: user.id,
       type: 'deposit',
-      usdtAmount: amount,
+      originalUsdtAmount: originalAmount,
+      transactionFeeUsdt: transactionFeeUsdt,
+      netUsdtAmount: netUsdtAmount,
+      usdtAmount: originalAmount, // Keep for backward compatibility
       conversionRate: conversionRate,
       inrAmount: inrAmount,
       status: 'pending',
@@ -577,7 +602,22 @@ async function handleCreateDeposit(request) {
       message: 'Deposit request submitted successfully',
       transaction: {
         transactionId: transaction.transactionId,
-        usdtAmount: transaction.usdtAmount,
+        originalUsdtAmount: transaction.originalUsdtAmount,
+        transactionFeeUsdt: transaction.transactionFeeUsdt,
+        netUsdtAmount: transaction.netUsdtAmount,
+        conversionRate: transaction.conversionRate,
+        inrAmount: transaction.inrAmount,
+        status: transaction.status
+      }
+    });
+  } catch (error) {
+    console.error('Create deposit error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to create deposit' },
+      { status: 500 }
+    );
+  }
+}
         conversionRate: transaction.conversionRate,
         inrAmount: transaction.inrAmount,
         status: transaction.status,
