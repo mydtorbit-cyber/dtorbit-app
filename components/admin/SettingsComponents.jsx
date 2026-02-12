@@ -268,20 +268,34 @@ export function FeeSettings({ settings, onUpdate, loading }) {
   );
 }
 
-// Wallet Settings Component
+// Wallet Settings Component with Enable/Disable
 export function WalletSettings({ settings, onUpdate, loading }) {
-  const [trc20Wallet, setTrc20Wallet] = useState(settings?.walletAddresses?.TRC20 || '');
-  const [bep20Wallet, setBep20Wallet] = useState(settings?.walletAddresses?.BEP20 || '');
+  const [trc20Wallet, setTrc20Wallet] = useState('');
+  const [trc20Enabled, setTrc20Enabled] = useState(true);
+  const [bep20Wallet, setBep20Wallet] = useState('');
+  const [bep20Enabled, setBep20Enabled] = useState(true);
 
   useEffect(() => {
-    if (settings?.walletAddresses) {
-      setTrc20Wallet(settings.walletAddresses.TRC20 || '');
-      setBep20Wallet(settings.walletAddresses.BEP20 || '');
+    if (settings) {
+      // Try new structure first, fallback to legacy
+      if (settings.wallets) {
+        setTrc20Wallet(settings.wallets.TRC20?.address || settings.walletAddresses?.TRC20 || '');
+        setTrc20Enabled(settings.wallets.TRC20?.enabled ?? true);
+        setBep20Wallet(settings.wallets.BEP20?.address || settings.walletAddresses?.BEP20 || '');
+        setBep20Enabled(settings.wallets.BEP20?.enabled ?? true);
+      } else if (settings.walletAddresses) {
+        setTrc20Wallet(settings.walletAddresses.TRC20 || '');
+        setBep20Wallet(settings.walletAddresses.BEP20 || '');
+      }
     }
   }, [settings]);
 
   const handleSave = () => {
     onUpdate({
+      wallets: {
+        TRC20: { address: trc20Wallet, enabled: trc20Enabled },
+        BEP20: { address: bep20Wallet, enabled: bep20Enabled }
+      },
       walletAddresses: {
         TRC20: trc20Wallet,
         BEP20: bep20Wallet
@@ -297,18 +311,29 @@ export function WalletSettings({ settings, onUpdate, loading }) {
         </div>
         <div>
           <h2 className="text-xl font-bold text-white">Wallet Addresses</h2>
-          <p className="text-sm text-slate-500">Configure USDT receiving addresses</p>
+          <p className="text-sm text-slate-500">Configure USDT receiving addresses & network availability</p>
         </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-6">
         {/* TRC20 Wallet */}
-        <Card className="bg-[#0f1419] border-slate-800/50">
+        <Card className={`bg-[#0f1419] border-slate-800/50 ${!trc20Enabled ? 'opacity-60' : ''}`}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-white text-base flex items-center gap-2">
-              <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-              TRC20 (TRON)
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-white text-base flex items-center gap-2">
+                <div className={`w-2 h-2 ${trc20Enabled ? 'bg-red-500' : 'bg-slate-500'} rounded-full`}></div>
+                TRC20 (TRON)
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs ${trc20Enabled ? 'text-green-400' : 'text-slate-500'}`}>
+                  {trc20Enabled ? 'Enabled' : 'Disabled'}
+                </span>
+                <Switch
+                  checked={trc20Enabled}
+                  onCheckedChange={setTrc20Enabled}
+                />
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -316,26 +341,48 @@ export function WalletSettings({ settings, onUpdate, loading }) {
               <Input
                 value={trc20Wallet}
                 onChange={(e) => setTrc20Wallet(e.target.value)}
-                placeholder="Enter TRC20 wallet address"
+                placeholder="Enter TRC20 wallet address (T...)"
                 className="bg-slate-800 border-slate-700 text-white font-mono text-sm mt-1"
+                disabled={!trc20Enabled}
               />
             </div>
-            {trc20Wallet && (
+            {trc20Wallet && trc20Enabled ? (
               <div className="flex items-center gap-2 text-green-400 text-sm">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                Active
+                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                Active - Users can deposit via TRC20
+              </div>
+            ) : !trc20Enabled ? (
+              <div className="flex items-center gap-2 text-slate-500 text-sm">
+                <div className="w-2 h-2 bg-slate-500 rounded-full"></div>
+                Disabled - Hidden from users
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-yellow-400 text-sm">
+                <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
+                No address configured
               </div>
             )}
           </CardContent>
         </Card>
 
         {/* BEP20 Wallet */}
-        <Card className="bg-[#0f1419] border-slate-800/50">
+        <Card className={`bg-[#0f1419] border-slate-800/50 ${!bep20Enabled ? 'opacity-60' : ''}`}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-white text-base flex items-center gap-2">
-              <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-              BEP20 (BSC)
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-white text-base flex items-center gap-2">
+                <div className={`w-2 h-2 ${bep20Enabled ? 'bg-yellow-500' : 'bg-slate-500'} rounded-full`}></div>
+                BEP20 (BSC)
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs ${bep20Enabled ? 'text-green-400' : 'text-slate-500'}`}>
+                  {bep20Enabled ? 'Enabled' : 'Disabled'}
+                </span>
+                <Switch
+                  checked={bep20Enabled}
+                  onCheckedChange={setBep20Enabled}
+                />
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
@@ -343,19 +390,45 @@ export function WalletSettings({ settings, onUpdate, loading }) {
               <Input
                 value={bep20Wallet}
                 onChange={(e) => setBep20Wallet(e.target.value)}
-                placeholder="Enter BEP20 wallet address"
+                placeholder="Enter BEP20 wallet address (0x...)"
                 className="bg-slate-800 border-slate-700 text-white font-mono text-sm mt-1"
+                disabled={!bep20Enabled}
               />
             </div>
-            {bep20Wallet && (
+            {bep20Wallet && bep20Enabled ? (
               <div className="flex items-center gap-2 text-green-400 text-sm">
-                <div className="w-2 h-2 bg-green-400 rounded-full"></div>
-                Active
+                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                Active - Users can deposit via BEP20
+              </div>
+            ) : !bep20Enabled ? (
+              <div className="flex items-center gap-2 text-slate-500 text-sm">
+                <div className="w-2 h-2 bg-slate-500 rounded-full"></div>
+                Disabled - Hidden from users
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-yellow-400 text-sm">
+                <div className="w-2 h-2 bg-yellow-400 rounded-full"></div>
+                No address configured
               </div>
             )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Status Summary */}
+      <Card className="bg-slate-800/30 border-slate-700/50">
+        <CardContent className="pt-4">
+          <p className="text-sm text-slate-400 mb-2">Network Status Summary:</p>
+          <div className="flex gap-4">
+            <div className={`px-3 py-1.5 rounded-lg text-sm ${trc20Enabled && trc20Wallet ? 'bg-green-500/10 text-green-400' : 'bg-slate-700/50 text-slate-500'}`}>
+              TRC20: {trc20Enabled && trc20Wallet ? '✓ Active' : trc20Enabled ? '⚠ No Address' : '✗ Disabled'}
+            </div>
+            <div className={`px-3 py-1.5 rounded-lg text-sm ${bep20Enabled && bep20Wallet ? 'bg-green-500/10 text-green-400' : 'bg-slate-700/50 text-slate-500'}`}>
+              BEP20: {bep20Enabled && bep20Wallet ? '✓ Active' : bep20Enabled ? '⚠ No Address' : '✗ Disabled'}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Button 
         onClick={handleSave} 
@@ -363,7 +436,7 @@ export function WalletSettings({ settings, onUpdate, loading }) {
         className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 h-12"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-        Save Wallet Addresses
+        Save Wallet Settings
       </Button>
     </div>
   );
