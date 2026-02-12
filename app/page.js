@@ -138,14 +138,17 @@ export default function App() {
     return <ChangePasswordScreen onSuccess={() => { setShowPasswordChange(false); checkAuth(); }} />;
   }
 
+  // Redirect admin users to proper admin panel
   const isAdmin = user?.role === 'admin';
+  if (isAdmin) {
+    // Clear user token and redirect to admin login
+    localStorage.removeItem('token');
+    window.location.href = '/admin/login';
+    return <LoadingSkeleton />;
+  }
 
   // Render page content based on active tab
   const renderPageContent = () => {
-    if (isAdmin) {
-      return <AdminDashboard activeTab={activeTab} setActiveTab={handleTabChange} />;
-    }
-
     switch (activeTab) {
       case 'dashboard':
         return <DashboardHome key={refreshKey} onNavigate={handleTabChange} />;
