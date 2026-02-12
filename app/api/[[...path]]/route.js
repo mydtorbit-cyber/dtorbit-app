@@ -913,7 +913,7 @@ async function handleApproveWithdrawal(request, transactionId) {
       );
     }
 
-    // Update wallet - remove from locked balance and total balance
+    // Update wallet - remove from locked balance and total balance (INR)
     const wallet = await Wallet.findOne({ userId: transaction.userId });
     if (!wallet) {
       return NextResponse.json(
@@ -922,8 +922,8 @@ async function handleApproveWithdrawal(request, transactionId) {
       );
     }
 
-    wallet.lockedBalance -= transaction.amount;
-    wallet.totalBalance -= transaction.amount;
+    wallet.inrLockedBalance -= transaction.inrAmount;
+    wallet.inrTotalBalance -= transaction.inrAmount;
     wallet.updatedAt = new Date();
     await wallet.save();
 
