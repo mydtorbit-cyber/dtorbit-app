@@ -320,6 +320,12 @@ async function handleChangePassword(request) {
 
     dbUser.password = newPassword;
     dbUser.forcePasswordChange = false;
+    
+    // Update migration status if user was migrated
+    if (dbUser.isMigrated && dbUser.migrationStatus !== 'active') {
+      dbUser.migrationStatus = 'password_changed';
+    }
+    
     await dbUser.save();
 
     const newToken = generateToken(dbUser);
