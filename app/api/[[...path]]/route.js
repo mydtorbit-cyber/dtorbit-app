@@ -1485,7 +1485,13 @@ async function handleGetAdminStats(request) {
     // Use aggregation pipeline for INR amounts
     const depositStats = await Transaction.aggregate([
       { $match: { type: 'deposit', status: 'completed' } },
-      { $group: { _id: null, totalInr: { $sum: '$inrAmount' }, totalUsdt: { $sum: '$usdtAmount' }, count: { $sum: 1 } } }
+      { $group: { 
+        _id: null, 
+        totalInr: { $sum: '$inrAmount' }, 
+        totalUsdt: { $sum: { $ifNull: ['$originalUsdtAmount', '$usdtAmount'] } }, 
+        totalFees: { $sum: { $ifNull: ['$transactionFeeUsdt', 0] } },
+        count: { $sum: 1 } 
+      }}
     ]);
     
     const withdrawalStats = await Transaction.aggregate([
@@ -1493,14 +1499,34 @@ async function handleGetAdminStats(request) {
       { $group: { _id: null, totalInr: { $sum: '$inrAmount' }, count: { $sum: 1 } } }
     ]);
 
+    // Referral commission stats
+    const referralStats = await Transaction.aggregate([
+      { $match: { type: 'referral_bonus', status: 'completed' } },
+      { $group: { _id: null, totalInr: { $sum: '$inrAmount' }, count: { $sum: 1 } } }
+    ]);
+
     const totalDepositInr = depositStats[0]?.totalInr || 0;
     const totalDepositUsdt = depositStats[0]?.totalUsdt || 0;
+    const totalFeesCollected = depositStats[0]?.totalFees || 0;
     const totalWithdrawalInr = withdrawalStats[0]?.totalInr || 0;
+    const totalReferralPaid = referralStats[0]?.totalInr || 0;
 
     const totalUsers = await User.countDocuments({ role: 'user' });
     const totalWalletBalance = await Wallet.aggregate([
       { $group: { _id: null, total: { $sum: '$inrTotalBalance' } } }
     ]);
+
+    // Today's stats
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayDeposits = await Transaction.countDocuments({ 
+      type: 'deposit', 
+      createdAt: { $gte: today } 
+    });
+    const todayWithdrawals = await Transaction.countDocuments({ 
+      type: 'withdrawal', 
+      createdAt: { $gte: today } 
+    });
 
     return NextResponse.json({
       success: true,
@@ -1509,12 +1535,16 @@ async function handleGetAdminStats(request) {
         totalWithdrawals,
         pendingDeposits,
         pendingWithdrawals,
-        totalDepositInr: totalDepositInr.toFixed(2),
-        totalDepositUsdt: totalDepositUsdt.toFixed(2),
-        totalWithdrawalInr: totalWithdrawalInr.toFixed(2),
-        netFlowInr: (totalDepositInr - totalWithdrawalInr).toFixed(2),
+        totalDepositInr: totalDepositInr,
+        totalDepositUsdt: totalDepositUsdt,
+        totalWithdrawalInr: totalWithdrawalInr,
+        totalFeesCollected: totalFeesCollected,
+        totalReferralPaid: totalReferralPaid,
+        netFlowInr: (totalDepositInr - totalWithdrawalInr),
         totalUsers,
-        totalPlatformBalanceInr: totalWalletBalance[0]?.total?.toFixed(2) || '0.00'
+        totalPlatformBalanceInr: totalWalletBalance[0]?.total || 0,
+        todayDeposits,
+        todayWithdrawals
       }
     });
   } catch (error) {
