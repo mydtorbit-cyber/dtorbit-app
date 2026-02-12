@@ -1356,8 +1356,12 @@ async function handleApproveWithdrawal(request) {
   try {
     await connectDB();
     const admin = requireAdmin(request);
-    const body = await request.json();
-    const { transactionId, adminNote } = body;
+    
+    // Parse multipart form data for payment proof
+    const formData = await request.formData();
+    const transactionId = formData.get('transactionId');
+    const adminNote = formData.get('adminNote') || '';
+    const paymentProofFile = formData.get('paymentProof');
 
     if (!transactionId) {
       return NextResponse.json(
@@ -1365,6 +1369,28 @@ async function handleApproveWithdrawal(request) {
         { status: 400 }
       );
     }
+
+    // Payment proof is mandatory for withdrawal approval
+    if (!paymentProofFile || paymentProofFile.size === 0) {
+      return NextResponse.json(
+        { error: 'Payment proof screenshot is required to approve withdrawal' },
+        { status: 400 }
+      );
+    }
+
+    // Validate file type
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
+    if (!validTypes.includes(paymentProofFile.type)) {
+      return NextResponse.json(
+        { error: 'Invalid file type. Please upload JPG, PNG, or WebP image.' },
+        { status: 400 }
+      );
+    }
+
+    // Convert file to base64
+    const bytes = await paymentProofFile.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+    const base64Image = `data:${paymentProofFile.type};base64,${buffer.toString('base64')}`;
 
     // CRITICAL: Atomic update to prevent double processing
     const transaction = await Transaction.findOneAndUpdate(
@@ -1380,7 +1406,9 @@ async function handleApproveWithdrawal(request) {
           isWalletDebited: true,
           processedBy: admin.id,
           processedAt: new Date(),
-          adminNote: adminNote || '',
+          adminNote: adminNote,
+          paymentProof: base64Image,
+          paymentProofUploadedAt: new Date(),
           updatedAt: new Date()
         }
       },
