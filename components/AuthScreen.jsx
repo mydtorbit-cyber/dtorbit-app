@@ -6,12 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { ArrowRight, Wallet, Eye, EyeOff, Loader2, Shield, Zap } from 'lucide-react';
+import { ArrowRight, Wallet, Eye, EyeOff, Loader2, Shield, Zap, Gift } from 'lucide-react';
 
 export default function AuthScreen({ onLoginSuccess }) {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -21,10 +22,14 @@ export default function AuthScreen({ onLoginSuccess }) {
 
     try {
       const endpoint = isSignup ? '/api/auth/signup' : '/api/auth/login';
+      const payload = isSignup 
+        ? { email, password, referralCode: referralCode.trim().toUpperCase() || undefined }
+        : { email, password };
+      
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
+        body: JSON.stringify(payload)
       });
 
       const data = await response.json();
