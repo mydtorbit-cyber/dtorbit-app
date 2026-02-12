@@ -51,6 +51,7 @@ function MobileHeader({ activeTab, onRefresh }) {
       'wallet': 'Transaction History',
       'deposit': 'Deposit USDT',
       'withdraw': 'Withdraw INR',
+      'referral': 'Referral Program',
       'payout-methods': 'Payout Methods',
       'settings': 'Settings',
       'admin-dashboard': 'Admin Dashboard',
