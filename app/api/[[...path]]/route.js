@@ -265,42 +265,6 @@ async function handleVerifyToken(request) {
   }
 }
 
-// Get admin users list
-async function handleGetAdminUsers(request) {
-  try {
-    await connectDB();
-    requireAdmin(request);
-
-    const users = await User.find({ role: 'user' })
-      .select('-password')
-      .sort({ createdAt: -1 });
-
-    // Get wallets for users
-    const usersWithWallet = await Promise.all(users.map(async (user) => {
-      const wallet = await Wallet.findOne({ userId: user._id });
-      return {
-        ...user.toObject(),
-        wallet: wallet ? {
-          inrTotalBalance: wallet.inrTotalBalance,
-          inrAvailableBalance: wallet.inrAvailableBalance,
-          inrLockedBalance: wallet.inrLockedBalance
-        } : null
-      };
-    }));
-
-    return NextResponse.json({
-      success: true,
-      users: usersWithWallet
-    });
-  } catch (error) {
-    console.error('Get admin users error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to fetch users' },
-      { status: 500 }
-    );
-  }
-}
-
 async function handleChangePassword(request) {
   try {
     await connectDB();
