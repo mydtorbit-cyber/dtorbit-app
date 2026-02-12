@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Clock, CheckCircle, XCircle, ArrowUpRight, ArrowDownRight, RefreshCw, Wallet, TrendingUp, Lock, Filter, ChevronDown } from 'lucide-react';
+import { Clock, CheckCircle, XCircle, ArrowUpRight, ArrowDownRight, RefreshCw, Wallet, TrendingUp, Lock, Filter, ChevronDown, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function WalletPage({ onNavigate }) {
