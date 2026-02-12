@@ -13,7 +13,7 @@ const transactionSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['deposit', 'withdrawal', 'referral_bonus', 'referral_withdrawal', 'admin_adjustment'],
+    enum: ['deposit', 'withdrawal', 'referral_bonus', 'referral_withdrawal', 'admin_credit', 'admin_debit', 'bonus', 'admin_adjustment'],
     required: true
   },
   // USDT Amount fields (for deposits)
@@ -46,6 +46,15 @@ const transactionSchema = new mongoose.Schema({
     type: String,
     enum: ['pending', 'completed', 'rejected'],
     default: 'pending'
+  },
+  // CRITICAL SECURITY: Wallet credit/debit flags to prevent double processing
+  isWalletCredited: {
+    type: Boolean,
+    default: false
+  },
+  isWalletDebited: {
+    type: Boolean,
+    default: false
   },
   network: {
     type: String,
