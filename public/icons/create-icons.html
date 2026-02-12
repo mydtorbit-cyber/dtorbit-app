@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head><title>Icon Generator</title></head>
+<body>
+<canvas id="c192" width="192" height="192"></canvas>
+<canvas id="c512" width="512" height="512"></canvas>
+<script>
+function drawIcon(ctx, size) {
+  const scale = size / 192;
+  
+  // Background gradient
+  const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+  bgGrad.addColorStop(0, '#0f172a');
+  bgGrad.addColorStop(1, '#1e293b');
+  
+  // Draw rounded rect background
+  const radius = 40 * scale;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, radius);
+  ctx.fillStyle = bgGrad;
+  ctx.fill();
+  
+  // Accent gradient
+  const accentGrad = ctx.createLinearGradient(0, 0, size, size);
+  accentGrad.addColorStop(0, '#06b6d4');
+  accentGrad.addColorStop(1, '#3b82f6');
+  
+  const cx = size / 2;
+  const cy = size / 2;
+  
+  // Circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 50 * scale, 0, Math.PI * 2);
+  ctx.strokeStyle = accentGrad;
+  ctx.lineWidth = 6 * scale;
+  ctx.stroke();
+  
+  // D letter stylized
+  ctx.font = `bold ${60 * scale}px Arial`;
+  ctx.fillStyle = accentGrad;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('DT', cx, cy);
+}
+
+const c192 = document.getElementById('c192');
+const c512 = document.getElementById('c512');
+drawIcon(c192.getContext('2d'), 192);
+drawIcon(c512.getContext('2d'), 512);
+
+// Output as data URLs
+console.log('192:', c192.toDataURL('image/png'));
+console.log('512:', c512.toDataURL('image/png'));
+</script>
+</body>
+</html>
