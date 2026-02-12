@@ -295,3 +295,26 @@ agent_communication:
       6. Test admin settings save/load for referral config
       
       Admin credentials: admin@dtorbit.com / ChangeMe123!
+
+  - agent: "testing"
+    message: |
+      DEPOSIT SYSTEM NETWORK CONTROL TESTING COMPLETED ✅
+      
+      Successfully tested all network control functionality:
+      
+      TESTED ENDPOINTS:
+      1. GET /api/settings - ✅ Returns wallet network status (TRC20/BEP20 enabled/disabled)
+      2. PUT /api/admin/settings - ✅ Updates wallet enabled/disabled status
+      3. POST /api/deposit - ✅ Validates network status and rejects disabled networks
+      
+      TEST RESULTS (7/7 PASSED):
+      ✅ Admin login successful
+      ✅ Settings API returns network status correctly
+      ✅ Admin can disable/enable networks via settings API
+      ✅ Settings are properly saved and verified
+      ✅ Deposit correctly rejected with "This network is currently disabled." when BEP20 disabled
+      ✅ Deposit works correctly when network is enabled (TRC20)
+      ✅ Networks can be re-enabled successfully
+      
+      NETWORK CONTROL FEATURE IS FULLY FUNCTIONAL
+      All APIs working as specified in the review request.
