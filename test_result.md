@@ -286,6 +286,8 @@ metadata:
 
 test_plan:
   current_focus:
+    - "Bulk user import from CSV"
+    - "Migration statistics API"
     - "Signup with referral code validation"
     - "Deposit fee calculation (1.5 USDT for < 500 USDT)"
     - "Referral commission on deposit approval"
