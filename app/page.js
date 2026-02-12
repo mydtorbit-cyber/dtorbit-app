@@ -10,6 +10,7 @@ import DashboardHome from '@/components/DashboardHome';
 import WalletPage from '@/components/WalletPage';
 import DepositPage from '@/components/DepositPage';
 import WithdrawPage from '@/components/WithdrawPage';
+import ReferralPage from '@/components/ReferralPage';
 import PayoutMethodsPage from '@/components/PayoutMethodsPage';
 import SettingsPage from '@/components/SettingsPage';
 import AdminDashboard from '@/components/AdminDashboard';
