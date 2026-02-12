@@ -764,9 +764,6 @@ function AdminDashboardContent() {
                     />
                   </div>
                 </div>
-                <Button onClick={handleUpdateSettings} className="w-full bg-gradient-to-r from-red-500 to-orange-500">
-                  Update Settings
-                </Button>
               </CardContent>
             </Card>
 
@@ -793,11 +790,147 @@ function AdminDashboardContent() {
                     className="bg-slate-800 border-slate-700 text-white font-mono text-sm"
                   />
                 </div>
-                <Button onClick={handleUpdateSettings} className="w-full bg-gradient-to-r from-red-500 to-orange-500">
-                  Update Addresses
-                </Button>
               </CardContent>
             </Card>
+
+            {/* Deposit Fee Settings */}
+            <Card className="bg-slate-900/50 border-slate-800">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <IndianRupee className="w-5 h-5 text-yellow-400" />
+                  Deposit Fee Settings
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-slate-300">Enable Deposit Fee</Label>
+                    <p className="text-xs text-slate-500">Fee for small deposits</p>
+                  </div>
+                  <Switch
+                    checked={depositFeeEnabled}
+                    onCheckedChange={setDepositFeeEnabled}
+                  />
+                </div>
+                {depositFeeEnabled && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-slate-300">Threshold (USDT)</Label>
+                        <Input
+                          type="number"
+                          value={depositFeeThreshold}
+                          onChange={(e) => setDepositFeeThreshold(e.target.value)}
+                          className="bg-slate-800 border-slate-700 text-white"
+                        />
+                        <p className="text-xs text-slate-500 mt-1">Fee applies below this</p>
+                      </div>
+                      <div>
+                        <Label className="text-slate-300">Fee Amount (USDT)</Label>
+                        <Input
+                          type="number"
+                          step="0.1"
+                          value={depositFeeAmount}
+                          onChange={(e) => setDepositFeeAmount(e.target.value)}
+                          className="bg-slate-800 border-slate-700 text-white"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-slate-300">Min Deposit (USDT)</Label>
+                      <Input
+                        type="number"
+                        value={depositMinAmount}
+                        onChange={(e) => setDepositMinAmount(e.target.value)}
+                        className="bg-slate-800 border-slate-700 text-white"
+                      />
+                      <p className="text-xs text-slate-500 mt-1">Must be greater than fee</p>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Referral Settings */}
+            <Card className="bg-gradient-to-br from-purple-500/10 to-pink-500/10 border-purple-500/30">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Gift className="w-5 h-5 text-purple-400" />
+                  Referral System Settings
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-slate-300">Enable Referral System</Label>
+                    <p className="text-xs text-slate-500">Allow users to earn via referrals</p>
+                  </div>
+                  <Switch
+                    checked={referralEnabled}
+                    onCheckedChange={setReferralEnabled}
+                  />
+                </div>
+                {referralEnabled && (
+                  <>
+                    <div>
+                      <Label className="text-slate-300">Commission Type</Label>
+                      <Select value={referralCommissionType} onValueChange={setReferralCommissionType}>
+                        <SelectTrigger className="bg-slate-800 border-slate-700 text-white">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="bg-slate-800 border-slate-700">
+                          <SelectItem value="percentage">
+                            <div className="flex items-center gap-2">
+                              <Percent className="w-4 h-4" />
+                              Percentage of Deposit
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="fixed">
+                            <div className="flex items-center gap-2">
+                              <IndianRupee className="w-4 h-4" />
+                              Fixed INR Amount
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-slate-300">
+                        Commission Value ({referralCommissionType === 'percentage' ? '%' : '₹'})
+                      </Label>
+                      <Input
+                        type="number"
+                        step={referralCommissionType === 'percentage' ? '0.5' : '1'}
+                        value={referralCommissionValue}
+                        onChange={(e) => setReferralCommissionValue(e.target.value)}
+                        className="bg-slate-800 border-slate-700 text-white"
+                      />
+                      <p className="text-xs text-slate-500 mt-1">
+                        {referralCommissionType === 'percentage' 
+                          ? 'Percentage of credited INR amount' 
+                          : 'Fixed INR per approved deposit'}
+                      </p>
+                    </div>
+                    <div>
+                      <Label className="text-slate-300">Min Referral Withdrawal (₹)</Label>
+                      <Input
+                        type="number"
+                        value={referralMinWithdrawal}
+                        onChange={(e) => setReferralMinWithdrawal(e.target.value)}
+                        className="bg-slate-800 border-slate-700 text-white"
+                      />
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Save Button - Full Width */}
+            <div className="lg:col-span-2">
+              <Button onClick={handleUpdateSettings} className="w-full bg-gradient-to-r from-red-500 to-orange-500 h-12 text-lg">
+                Save All Settings
+              </Button>
+            </div>
           </div>
         )}
       </main>
