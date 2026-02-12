@@ -116,6 +116,14 @@ async function handleLogin(request) {
       );
     }
 
+    // Regular users should not use admin login
+    if (user.role === 'admin') {
+      return NextResponse.json(
+        { error: 'Admins must use admin login page' },
+        { status: 403 }
+      );
+    }
+
     const isValidPassword = await user.comparePassword(password);
     if (!isValidPassword) {
       return NextResponse.json(
@@ -140,6 +148,129 @@ async function handleLogin(request) {
     console.error('Login error:', error);
     return NextResponse.json(
       { error: 'Failed to login' },
+      { status: 500 }
+    );
+  }
+}
+
+// Admin-specific login
+async function handleAdminLogin(request) {
+  try {
+    await connectDB();
+    const body = await request.json();
+    const { email, password } = body;
+
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'Email and password are required' },
+        { status: 400 }
+      );
+    }
+
+    const user = await User.findOne({ email, role: 'admin' });
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Invalid admin credentials' },
+        { status: 401 }
+      );
+    }
+
+    const isValidPassword = await user.comparePassword(password);
+    if (!isValidPassword) {
+      return NextResponse.json(
+        { error: 'Invalid admin credentials' },
+        { status: 401 }
+      );
+    }
+
+    const token = generateToken(user);
+
+    // Log admin login
+    await logAdminAction(user._id, 'ADMIN_LOGIN', { email: user.email });
+
+    return NextResponse.json({
+      success: true,
+      token,
+      forcePasswordChange: user.forcePasswordChange,
+      user: {
+        id: user._id,
+        email: user.email,
+        role: user.role,
+        forcePasswordChange: user.forcePasswordChange
+      }
+    });
+  } catch (error) {
+    console.error('Admin login error:', error);
+    return NextResponse.json(
+      { error: 'Failed to login' },
+      { status: 500 }
+    );
+  }
+}
+
+// Verify token endpoint
+async function handleVerifyToken(request) {
+  try {
+    await connectDB();
+    const user = requireAuth(request);
+    
+    const dbUser = await User.findById(user.id);
+    if (!dbUser) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: dbUser._id,
+        email: dbUser.email,
+        role: dbUser.role,
+        forcePasswordChange: dbUser.forcePasswordChange
+      }
+    });
+  } catch (error) {
+    console.error('Verify token error:', error);
+    return NextResponse.json(
+      { error: 'Invalid or expired token' },
+      { status: 401 }
+    );
+  }
+}
+
+// Get admin users list
+async function handleGetAdminUsers(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+
+    const users = await User.find({ role: 'user' })
+      .select('-password')
+      .sort({ createdAt: -1 });
+
+    // Get wallets for users
+    const usersWithWallet = await Promise.all(users.map(async (user) => {
+      const wallet = await Wallet.findOne({ userId: user._id });
+      return {
+        ...user.toObject(),
+        wallet: wallet ? {
+          inrTotalBalance: wallet.inrTotalBalance,
+          inrAvailableBalance: wallet.inrAvailableBalance,
+          inrLockedBalance: wallet.inrLockedBalance
+        } : null
+      };
+    }));
+
+    return NextResponse.json({
+      success: true,
+      users: usersWithWallet
+    });
+  } catch (error) {
+    console.error('Get admin users error:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to fetch users' },
       { status: 500 }
     );
   }
