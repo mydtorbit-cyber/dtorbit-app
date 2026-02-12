@@ -11,7 +11,7 @@ import time
 from typing import Dict, Any, Optional
 
 # Base URL from environment
-BASE_URL = "https://wallet-networks.preview.emergentagent.com"
+BASE_URL = "https://dtorbit-admin.preview.emergentagent.com"
 
 class NetworkControlTester:
     def __init__(self):
