@@ -367,7 +367,7 @@ async function handleCreateDeposit(request) {
       );
     }
 
-    // Get settings for wallet address
+    // Get settings for wallet address and conversion rate
     const settings = await Settings.findOne();
     if (!settings) {
       return NextResponse.json(
@@ -384,6 +384,10 @@ async function handleCreateDeposit(request) {
       );
     }
 
+    // Lock conversion rate at deposit time
+    const conversionRate = settings.usdtBuyRate;
+    const inrAmount = amount * conversionRate;
+
     // Handle screenshot upload
     let screenshotPath = null;
     if (screenshot && screenshot.size > 0) {
@@ -397,12 +401,14 @@ async function handleCreateDeposit(request) {
       screenshotPath = await saveUploadedFile(screenshot, 'screenshots');
     }
 
-    // Create deposit transaction
+    // Create deposit transaction with USDT amount, conversion rate, and INR amount
     const transaction = await Transaction.create({
       transactionId: generateTransactionId('deposit'),
       userId: user.id,
       type: 'deposit',
-      amount,
+      usdtAmount: amount,
+      conversionRate: conversionRate,
+      inrAmount: inrAmount,
       status: 'pending',
       network,
       transactionHash: transactionHash.trim(),
@@ -415,7 +421,9 @@ async function handleCreateDeposit(request) {
       message: 'Deposit request submitted successfully',
       transaction: {
         transactionId: transaction.transactionId,
-        amount: transaction.amount,
+        usdtAmount: transaction.usdtAmount,
+        conversionRate: transaction.conversionRate,
+        inrAmount: transaction.inrAmount,
         status: transaction.status,
         network: transaction.network,
         createdAt: transaction.createdAt
