@@ -19,15 +19,21 @@ const settingsSchema = new mongoose.Schema({
     type: Number,
     default: 10000
   },
-  walletAddresses: {
+  // Wallet configuration with enable/disable
+  wallets: {
     TRC20: {
-      type: String,
-      default: ''
+      address: { type: String, default: '' },
+      enabled: { type: Boolean, default: true }
     },
     BEP20: {
-      type: String,
-      default: ''
+      address: { type: String, default: '' },
+      enabled: { type: Boolean, default: true }
     }
+  },
+  // Legacy field for backward compatibility
+  walletAddresses: {
+    TRC20: { type: String, default: '' },
+    BEP20: { type: String, default: '' }
   },
   // Deposit Fee Settings
   depositFee: {
