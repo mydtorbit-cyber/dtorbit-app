@@ -664,7 +664,8 @@ async function handleCreateDeposit(request) {
       );
     }
 
-    const walletAddress = settings.walletAddresses[network];
+    // Get wallet address - prefer new structure, fallback to legacy
+    const walletAddress = settings.wallets?.[network]?.address || settings.walletAddresses?.[network];
     if (!walletAddress) {
       return NextResponse.json(
         { error: `${network} wallet address not configured` },
