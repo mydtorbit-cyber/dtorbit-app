@@ -30,13 +30,11 @@ export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
       {/* Logo */}
       <div className="p-6 border-b border-slate-800">
         <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-2 rounded-xl">
-            <Wallet className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-white">DT Orbit</h1>
-            <p className="text-xs text-slate-400">{isAdmin ? 'Admin Panel' : 'Exchange'}</p>
-          </div>
+          <img 
+            src="/assets/logo.png" 
+            alt="DT Orbit" 
+            className="h-10 w-auto"
+          />
         </div>
       </div>
 
