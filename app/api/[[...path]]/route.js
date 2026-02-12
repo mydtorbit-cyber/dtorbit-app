@@ -618,21 +618,6 @@ async function handleCreateDeposit(request) {
     );
   }
 }
-        conversionRate: transaction.conversionRate,
-        inrAmount: transaction.inrAmount,
-        status: transaction.status,
-        network: transaction.network,
-        createdAt: transaction.createdAt
-      }
-    });
-  } catch (error) {
-    console.error('Create deposit error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to create deposit' },
-      { status: 500 }
-    );
-  }
-}
 
 // ============= WITHDRAWAL ROUTES =============
 
