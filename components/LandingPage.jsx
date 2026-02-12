@@ -5,7 +5,7 @@ import {
   Wallet, ArrowRight, Shield, Users, BadgePercent,
   ArrowDownToLine, Repeat, Building2, 
   CheckCircle2, TrendingUp, Zap, Lock, Bell,
-  Star, Sparkles
+  Star, Sparkles, MessageCircle
 } from 'lucide-react';
 
 export default function LandingPage({ onLogin, onRegister }) {
@@ -13,22 +13,24 @@ export default function LandingPage({ onLogin, onRegister }) {
   const [rateLoading, setRateLoading] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [visibleSections, setVisibleSections] = useState({});
+  const [telegramUsername, setTelegramUsername] = useState('');
 
   useEffect(() => {
     setMounted(true);
-    fetchRate();
+    fetchSettings();
     setupObserver();
   }, []);
 
-  const fetchRate = async () => {
+  const fetchSettings = async () => {
     try {
       const response = await fetch('/api/settings');
       if (response.ok) {
         const data = await response.json();
         setUsdtRate(data.settings?.usdtBuyRate || 0);
+        setTelegramUsername(data.settings?.support?.telegramUsername || '');
       }
     } catch (error) {
-      console.error('Failed to fetch rate');
+      console.error('Failed to fetch settings');
     } finally {
       setRateLoading(false);
     }
