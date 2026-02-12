@@ -3,7 +3,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
   Users, TrendingUp, TrendingDown, Wallet, DollarSign, 
-  Clock, CheckCircle, Percent, Gift, ArrowUpRight, ArrowDownRight
+  Clock, CheckCircle, Percent, Gift, ArrowUpRight, ArrowDownRight,
+  ChevronRight
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -28,7 +29,7 @@ const revenueData = [
   { name: 'Week 4', revenue: 2780 },
 ];
 
-export default function DashboardStats({ stats }) {
+export default function DashboardStats({ stats, onNavigate }) {
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -46,72 +47,101 @@ export default function DashboardStats({ stats }) {
 
   const statCards = [
     {
+      id: 'users',
       title: 'Total Users',
       value: stats?.totalUsers || 0,
       icon: Users,
       color: 'from-blue-500 to-cyan-500',
       bgColor: 'from-blue-500/10 to-cyan-500/10',
-      borderColor: 'border-blue-500/30'
+      borderColor: 'border-blue-500/30',
+      clickable: true,
+      navigateTo: 'users'
     },
     {
+      id: 'usdt',
       title: 'Total USDT Received',
       value: `${formatNumber(stats?.totalDepositUsdt || 0)} USDT`,
       icon: ArrowDownRight,
       color: 'from-green-500 to-emerald-500',
       bgColor: 'from-green-500/10 to-emerald-500/10',
-      borderColor: 'border-green-500/30'
+      borderColor: 'border-green-500/30',
+      clickable: true,
+      navigateTo: 'deposits'
     },
     {
+      id: 'inr',
       title: 'Total INR Paid',
       value: formatCurrency(stats?.totalWithdrawalInr || 0),
       icon: ArrowUpRight,
       color: 'from-red-500 to-orange-500',
       bgColor: 'from-red-500/10 to-orange-500/10',
-      borderColor: 'border-red-500/30'
+      borderColor: 'border-red-500/30',
+      clickable: true,
+      navigateTo: 'withdrawals'
     },
     {
+      id: 'fees',
       title: 'Total Fees Collected',
       value: `${formatNumber(stats?.totalFeesCollected || 0)} USDT`,
       icon: Percent,
       color: 'from-purple-500 to-pink-500',
       bgColor: 'from-purple-500/10 to-pink-500/10',
-      borderColor: 'border-purple-500/30'
+      borderColor: 'border-purple-500/30',
+      clickable: true,
+      navigateTo: 'fees'
     },
     {
+      id: 'referral',
       title: 'Referral Commission Paid',
       value: formatCurrency(stats?.totalReferralPaid || 0),
       icon: Gift,
       color: 'from-yellow-500 to-amber-500',
       bgColor: 'from-yellow-500/10 to-amber-500/10',
-      borderColor: 'border-yellow-500/30'
+      borderColor: 'border-yellow-500/30',
+      clickable: true,
+      navigateTo: 'referral'
     },
     {
+      id: 'pending-deposits',
       title: 'Pending Deposits',
       value: stats?.pendingDeposits || 0,
       icon: Clock,
       color: 'from-yellow-500 to-orange-500',
       bgColor: 'from-yellow-500/10 to-orange-500/10',
       borderColor: 'border-yellow-500/30',
-      alert: (stats?.pendingDeposits || 0) > 0
+      alert: (stats?.pendingDeposits || 0) > 0,
+      clickable: true,
+      navigateTo: 'deposits'
     },
     {
+      id: 'pending-withdrawals',
       title: 'Pending Withdrawals',
       value: stats?.pendingWithdrawals || 0,
       icon: Clock,
       color: 'from-orange-500 to-red-500',
       bgColor: 'from-orange-500/10 to-red-500/10',
       borderColor: 'border-orange-500/30',
-      alert: (stats?.pendingWithdrawals || 0) > 0
+      alert: (stats?.pendingWithdrawals || 0) > 0,
+      clickable: true,
+      navigateTo: 'withdrawals'
     },
     {
+      id: 'platform',
       title: 'Platform Balance',
       value: formatCurrency(stats?.totalPlatformBalanceInr || 0),
       icon: Wallet,
       color: 'from-cyan-500 to-blue-500',
       bgColor: 'from-cyan-500/10 to-blue-500/10',
-      borderColor: 'border-cyan-500/30'
+      borderColor: 'border-cyan-500/30',
+      clickable: false
     },
   ];
+
+  const handleCardClick = (card) => {
+    if (card.clickable && card.navigateTo && onNavigate) {
+      onNavigate(card.navigateTo);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -122,18 +152,28 @@ export default function DashboardStats({ stats }) {
           return (
             <Card 
               key={index} 
-              className={`bg-gradient-to-br ${stat.bgColor} border ${stat.borderColor} hover:scale-[1.02] transition-transform duration-200`}
+              onClick={() => handleCardClick(stat)}
+              className={`
+                bg-gradient-to-br ${stat.bgColor} border ${stat.borderColor} 
+                transition-all duration-300
+                ${stat.clickable ? 'cursor-pointer hover:scale-[1.03] hover:shadow-lg hover:shadow-current/20' : ''}
+              `}
             >
               <CardContent className="p-4">
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="flex-1">
                     <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">{stat.title}</p>
                     <p className={`text-2xl font-bold mt-2 bg-gradient-to-r ${stat.color} bg-clip-text text-transparent`}>
                       {stat.value}
                     </p>
                   </div>
-                  <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.color}`}>
-                    <Icon className="w-5 h-5 text-white" />
+                  <div className="flex flex-col items-end gap-1">
+                    <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.color}`}>
+                      <Icon className="w-5 h-5 text-white" />
+                    </div>
+                    {stat.clickable && (
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
+                    )}
                   </div>
                 </div>
                 {stat.alert && (
