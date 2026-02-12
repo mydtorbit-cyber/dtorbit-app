@@ -1793,10 +1793,21 @@ async function handleGetAdminUsers(request) {
     await connectDB();
     requireAdmin(request);
 
+    // Get pagination params from URL
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get('page')) || 1;
+    const limit = parseInt(searchParams.get('limit')) || 100;
+    const skip = (page - 1) * limit;
+
+    // Get total count for pagination
+    const totalUsers = await User.countDocuments({ role: 'user' });
+
     // Use aggregation with $lookup to avoid N+1 query problem
     const usersWithWallet = await User.aggregate([
       { $match: { role: 'user' } },
       { $sort: { createdAt: -1 } },
+      { $skip: skip },
+      { $limit: limit },
       {
         $lookup: {
           from: 'wallets',
@@ -1830,7 +1841,13 @@ async function handleGetAdminUsers(request) {
 
     return NextResponse.json({
       success: true,
-      users: usersWithWallet
+      users: usersWithWallet,
+      pagination: {
+        page,
+        limit,
+        total: totalUsers,
+        pages: Math.ceil(totalUsers / limit)
+      }
     });
   } catch (error) {
     console.error('Get admin users error:', error);
