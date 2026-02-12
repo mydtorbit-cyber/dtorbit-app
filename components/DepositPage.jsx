@@ -328,27 +328,44 @@ export default function DepositPage({ onSuccess }) {
               )}
             </div>
 
-            {/* Network Selection */}
+            {/* Network Selection - Only show enabled networks */}
             <div>
               <Label className="text-slate-300 text-sm">Network</Label>
               <div className="grid grid-cols-2 gap-3 mt-1">
-                {['TRC20', 'BEP20'].map((net) => (
+                {isTrc20Active && (
                   <button
-                    key={net}
                     type="button"
-                    onClick={() => setNetwork(net)}
+                    onClick={() => setNetwork('TRC20')}
                     className={`p-3 rounded-xl border-2 transition-all touch-target ${
-                      network === net
+                      network === 'TRC20'
                         ? 'border-cyan-500 bg-cyan-500/10 text-cyan-400'
                         : 'border-slate-700 bg-slate-800 text-slate-400 hover:border-slate-600'
                     }`}
                   >
-                    <p className="font-semibold">{net}</p>
-                    <p className="text-xs opacity-70">
-                      {net === 'TRC20' ? 'Tron Network' : 'BNB Chain'}
-                    </p>
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-2 h-2 bg-red-500 rounded-full"></div>
+                      <p className="font-semibold">TRC20</p>
+                    </div>
+                    <p className="text-xs opacity-70 mt-1">Tron Network</p>
                   </button>
-                ))}
+                )}
+                {isBep20Active && (
+                  <button
+                    type="button"
+                    onClick={() => setNetwork('BEP20')}
+                    className={`p-3 rounded-xl border-2 transition-all touch-target ${
+                      network === 'BEP20'
+                        ? 'border-cyan-500 bg-cyan-500/10 text-cyan-400'
+                        : 'border-slate-700 bg-slate-800 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
+                      <p className="font-semibold">BEP20</p>
+                    </div>
+                    <p className="text-xs opacity-70 mt-1">BNB Chain</p>
+                  </button>
+                )}
               </div>
             </div>
 
