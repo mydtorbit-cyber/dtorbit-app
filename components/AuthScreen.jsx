@@ -81,7 +81,6 @@ export default function AuthScreen({ onLoginSuccess, initialMode = 'login', onBa
               alt="DT Orbit" 
               className="h-20 w-auto"
             />
-            </div>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 gradient-text">
             DT Orbit
