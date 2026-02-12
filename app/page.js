@@ -155,6 +155,8 @@ export default function App() {
         return <DepositPage key={refreshKey} onSuccess={() => { handleTabChange('wallet'); }} />;
       case 'withdraw':
         return <WithdrawPage key={refreshKey} onNavigate={handleTabChange} onSuccess={() => { handleTabChange('wallet'); }} />;
+      case 'referral':
+        return <ReferralPage key={refreshKey} />;
       case 'payout-methods':
         return <PayoutMethodsPage key={refreshKey} />;
       case 'settings':
