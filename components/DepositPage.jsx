@@ -1,15 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Copy, Check, ArrowDownRight, Info, AlertCircle, Loader2 } from 'lucide-react';
+import { Copy, Check, ArrowDownRight, Info, AlertCircle, Loader2, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function DepositPage() {
+export default function DepositPage({ onSuccess }) {
   const [amount, setAmount] = useState('');
   const [network, setNetwork] = useState('TRC20');
   const [transactionHash, setTransactionHash] = useState('');
@@ -18,6 +17,8 @@ export default function DepositPage() {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [submitted, setSubmitted] = useState(false);
+  const [submittedData, setSubmittedData] = useState(null);
 
   useEffect(() => {
     fetchSettings();
@@ -66,12 +67,15 @@ export default function DepositPage() {
       const data = await response.json();
 
       if (response.ok) {
+        setSubmitted(true);
+        setSubmittedData({
+          transactionId: data.transaction?.transactionId,
+          usdtAmount: amount,
+          inrAmount: estimatedINR,
+          rate: usdtRate,
+          network: network
+        });
         toast.success('Deposit request submitted successfully!');
-        setAmount('');
-        setTransactionHash('');
-        setScreenshot(null);
-        const fileInput = document.getElementById('screenshot');
-        if (fileInput) fileInput.value = '';
       } else {
         toast.error(data.error || 'Failed to submit deposit');
       }
@@ -89,11 +93,87 @@ export default function DepositPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const resetForm = () => {
+    setSubmitted(false);
+    setSubmittedData(null);
+    setAmount('');
+    setTransactionHash('');
+    setScreenshot(null);
+    const fileInput = document.getElementById('screenshot');
+    if (fileInput) fileInput.value = '';
+  };
+
   if (settingsLoading) {
     return (
       <div className="space-y-4">
         <div className="h-40 skeleton rounded-xl"></div>
         <div className="h-64 skeleton rounded-xl"></div>
+      </div>
+    );
+  }
+
+  // Success State
+  if (submitted && submittedData) {
+    return (
+      <div className="space-y-4 md:space-y-6">
+        <Card className="bg-green-500/10 border-green-500/30">
+          <CardContent className="py-8">
+            <div className="flex flex-col items-center text-center">
+              <div className="p-4 bg-green-500/20 rounded-full mb-4">
+                <CheckCircle className="w-12 h-12 text-green-400" />
+              </div>
+              <h2 className="text-2xl font-bold text-white mb-2">Deposit Submitted!</h2>
+              <p className="text-green-400/70 text-sm mb-6">
+                Your deposit request has been submitted and is pending admin approval.
+              </p>
+              
+              <div className="w-full max-w-sm space-y-3">
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">Transaction ID</p>
+                  <p className="text-white font-mono text-sm">{submittedData.transactionId}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                    <p className="text-xs text-slate-400 mb-1">USDT Amount</p>
+                    <p className="text-white font-bold">{submittedData.usdtAmount} USDT</p>
+                  </div>
+                  <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                    <p className="text-xs text-slate-400 mb-1">Rate</p>
+                    <p className="text-white font-bold">₹{submittedData.rate}</p>
+                  </div>
+                </div>
+                <div className="bg-slate-900/50 rounded-xl p-4 text-left">
+                  <p className="text-xs text-slate-400 mb-1">Expected INR Credit</p>
+                  <p className="text-green-400 font-bold text-xl">₹{submittedData.inrAmount}</p>
+                </div>
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4">
+                  <p className="text-yellow-400 text-sm">
+                    ⏳ Status: <span className="font-bold">PENDING</span>
+                  </p>
+                  <p className="text-yellow-400/70 text-xs mt-1">
+                    Admin will verify and credit your wallet within 24 hours.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-6">
+                <Button
+                  onClick={resetForm}
+                  variant="outline"
+                  className="border-slate-700 text-slate-300"
+                >
+                  New Deposit
+                </Button>
+                <Button
+                  onClick={onSuccess}
+                  className="bg-gradient-to-r from-cyan-500 to-blue-500"
+                >
+                  View History
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -250,7 +330,7 @@ export default function DepositPage() {
         </CardContent>
       </Card>
 
-      {/* Instructions - Collapsible on mobile */}
+      {/* Instructions */}
       <Card className="bg-slate-900/50 border-slate-800">
         <CardHeader className="pb-2">
           <CardTitle className="text-white text-lg flex items-center gap-2">
