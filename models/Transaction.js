@@ -56,6 +56,15 @@ const transactionSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Payment proof for withdrawals (uploaded by admin)
+  paymentProof: {
+    type: String,
+    default: null
+  },
+  paymentProofUploadedAt: {
+    type: Date,
+    default: null
+  },
   network: {
     type: String,
     enum: ['TRC20', 'BEP20']
