@@ -1,15 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
-// Generate unique referral code
-function generateReferralCode() {
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-  let code = 'DTO';
-  for (let i = 0; i < 6; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
-}
+const DB_NAME = process.env.DB_NAME;
 
 const userSchema = new mongoose.Schema({
   email: {
@@ -32,7 +24,6 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
-  // Migration fields
   isMigrated: {
     type: Boolean,
     default: false
@@ -58,7 +49,6 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
-  // Referral System Fields
   referralCode: {
     type: String,
     unique: true,
@@ -87,25 +77,18 @@ const userSchema = new mongoose.Schema({
   }
 });
 
-// Generate referral code before save
+// Hash password before saving
 userSchema.pre('save', async function(next) {
-  // Hash password if modified
-  if (this.isModified('password')) {
-    this.password = await bcrypt.hash(this.password, 12);
+  if (!this.isModified('password')) return next();
+  this.password = await bcrypt.hash(this.password, 12);
+  next();
+});
+
+// Generate referral code before saving
+userSchema.pre('save', function(next) {
+  if (!this.referralCode && this.role === 'user') {
+    this.referralCode = 'DTO' + Math.random().toString(36).substring(2, 8).toUpperCase();
   }
-  
-  // Generate referral code for new users (non-admin)
-  if (this.isNew && !this.referralCode && this.role === 'user') {
-    let code = generateReferralCode();
-    // Ensure uniqueness
-    let exists = await mongoose.models.User.findOne({ referralCode: code });
-    while (exists) {
-      code = generateReferralCode();
-      exists = await mongoose.models.User.findOne({ referralCode: code });
-    }
-    this.referralCode = code;
-  }
-  
   next();
 });
 
@@ -113,8 +96,30 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-// Indexes are defined in schema with unique/sparse, no need to redeclare
-// userSchema.index({ referralCode: 1 }); - Already unique in schema
-// userSchema.index({ referredBy: 1 }); - Removed duplicate
+// Dynamic model getter that uses correct database
+function getUserModel() {
+  // If mongoose is connected and has useDb, use it
+  if (mongoose.connection.readyState === 1 && DB_NAME) {
+    try {
+      const db = mongoose.connection.useDb(DB_NAME, { useCache: true });
+      return db.models.User || db.model('User', userSchema);
+    } catch (e) {
+      // Fall back to default
+    }
+  }
+  return mongoose.models.User || mongoose.model('User', userSchema);
+}
 
-export default mongoose.models.User || mongoose.model('User', userSchema);
+// Export a proxy that always gets the correct model
+const User = new Proxy({}, {
+  get(target, prop) {
+    const model = getUserModel();
+    const value = model[prop];
+    if (typeof value === 'function') {
+      return value.bind(model);
+    }
+    return value;
+  }
+});
+
+export default User;
