@@ -101,3 +101,159 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: |
+  Add Referral System and Deposit Transaction Fee to DT Orbit Exchange P2P USDT Buy Web App.
+  - Referral System: Users get unique code (DTO + 6 chars), can refer others, earn commission on approved deposits
+  - Deposit Fee: 1.5 USDT fee for deposits 1-499 USDT, no fee for 500+ USDT
+  - Admin Panel: Settings for referral commission type/value, deposit fee config
+
+backend:
+  - task: "Signup with referral code validation"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented handleSignup to accept referralCode, validate it exists, prevent self-referral via email matching, link referredBy"
+
+  - task: "Deposit fee calculation (1.5 USDT for < 500 USDT)"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "handleCreateDeposit calculates fee, stores originalUsdtAmount, transactionFeeUsdt, netUsdtAmount. INR = netUsdt * rate"
+
+  - task: "Referral commission on deposit approval"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "handleApproveDeposit checks if user has referrer, calculates commission based on settings, creates referral_bonus transaction"
+
+  - task: "Get referral data API"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/referral returns user's referral code, balance, earnings, transaction history"
+
+  - task: "Referral withdrawal API"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "POST /api/referral/withdraw creates referral_withdrawal transaction, deducts from referral balance"
+
+  - task: "Admin settings API with referral and fee config"
+    implemented: true
+    working: "NA"
+    file: "/app/app/api/[[...path]]/route.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "GET /api/admin/settings/full returns all settings including referral and depositFee. PUT /api/admin/settings saves them"
+
+frontend:
+  - task: "Signup form with referral code field"
+    implemented: true
+    working: "NA"
+    file: "/app/components/AuthScreen.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added optional referral code input field in signup mode, sends to API"
+
+  - task: "Referral Page UI"
+    implemented: true
+    working: "NA"
+    file: "/app/components/ReferralPage.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Shows referral code with copy button, earnings stats, withdrawal form, transaction history"
+
+  - task: "Admin Panel Referral/Fee Settings"
+    implemented: true
+    working: "NA"
+    file: "/app/components/AdminDashboard.jsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added Settings tab with Referral System toggle, commission type/value, deposit fee settings"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 1
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Signup with referral code validation"
+    - "Deposit fee calculation (1.5 USDT for < 500 USDT)"
+    - "Referral commission on deposit approval"
+    - "Admin settings API with referral and fee config"
+  stuck_tasks: []
+  test_all: true
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: |
+      Implemented full referral and deposit fee system:
+      
+      BACKEND APIs:
+      1. POST /api/auth/signup - Now accepts optional referralCode
+      2. POST /api/deposit - Calculates fee for < 500 USDT deposits
+      3. POST /api/admin/deposit/approve - Awards referral commission
+      4. GET /api/referral - Returns referral data
+      5. POST /api/referral/withdraw - Create referral withdrawal
+      6. GET /api/admin/settings/full - Returns all settings including referral config
+      7. PUT /api/admin/settings - Saves referral and depositFee settings
+      
+      TEST SCENARIOS:
+      1. Create user A, note their referral code
+      2. Create user B with user A's referral code
+      3. Create deposit < 500 USDT - verify 1.5 USDT fee deducted
+      4. Create deposit >= 500 USDT - verify no fee
+      5. Approve deposit - verify referral commission credited to user A
+      6. Test admin settings save/load for referral config
+      
+      Admin credentials: admin@dtorbit.com / ChangeMe123!
