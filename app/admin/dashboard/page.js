@@ -13,9 +13,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { 
   Shield, Clock, CheckCircle, XCircle, RefreshCw, LogOut, 
   Settings, LayoutDashboard, FileText, Users, Loader2,
-  ArrowDownRight, ArrowUpRight, Wallet, TrendingUp
+  ArrowDownRight, ArrowUpRight, Wallet, TrendingUp, Gift, Percent, IndianRupee
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Switch } from '@/components/ui/switch';
 
 // Password Change Modal Component
 function PasswordChangeModal({ isOpen, onSuccess }) {
