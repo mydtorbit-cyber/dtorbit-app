@@ -3,12 +3,25 @@
 import { useState } from 'react';
 import AuthScreen from '@/components/AuthScreen';
 import ChangePasswordScreen from '@/components/ChangePasswordScreen';
-import UserDashboard from '@/components/UserDashboard';
+import Sidebar from '@/components/Sidebar';
+import DashboardHome from '@/components/DashboardHome';
+import WalletPage from '@/components/WalletPage';
+import DepositPage from '@/components/DepositPage';
+import WithdrawPage from '@/components/WithdrawPage';
+import PayoutMethodsPage from '@/components/PayoutMethodsPage';
+import SettingsPage from '@/components/SettingsPage';
 import AdminDashboard from '@/components/AdminDashboard';
 import { useAuth } from '@/hooks/useAuth';
+import { toast } from 'sonner';
 
 export default function App() {
   const { isLoggedIn, user, loading, showPasswordChange, setShowPasswordChange, checkAuth, handleLogout } = useAuth();
+  const [activeTab, setActiveTab] = useState(user?.role === 'admin' ? 'admin-dashboard' : 'dashboard');
+
+  const logout = () => {
+    handleLogout();
+    toast.success('Logged out successfully');
+  };
 
   if (loading) {
     return (
@@ -26,9 +39,30 @@ export default function App() {
     return <ChangePasswordScreen onSuccess={() => { setShowPasswordChange(false); checkAuth(); }} />;
   }
 
+  // Admin Dashboard
   if (user?.role === 'admin') {
-    return <AdminDashboard user={user} onLogout={handleLogout} />;
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex">
+        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={logout} />
+        <div className="flex-1 p-8 overflow-auto">
+          <AdminDashboard />
+        </div>
+      </div>
+    );
   }
 
-  return <UserDashboard user={user} onLogout={handleLogout} />;
+  // User Dashboard with Wallet System
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex">
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={logout} />
+      <div className="flex-1 p-8 overflow-auto">
+        {activeTab === 'dashboard' && <DashboardHome />}
+        {activeTab === 'wallet' && <WalletPage />}
+        {activeTab === 'deposit' && <DepositPage />}
+        {activeTab === 'withdraw' && <WithdrawPage />}
+        {activeTab === 'payout-methods' && <PayoutMethodsPage />}
+        {activeTab === 'settings' && <SettingsPage user={user} />}
+      </div>
+    </div>
+  );
 }
