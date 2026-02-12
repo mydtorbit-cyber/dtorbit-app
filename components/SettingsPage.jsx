@@ -208,6 +208,42 @@ export default function SettingsPage({ user, onLogout }) {
             )}
           </CardContent>
         </Card>
+
+        {/* Support Contact Card */}
+        {telegramUsername && (
+          <Card className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-blue-500/30 lg:col-span-2">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-500/20 rounded-xl">
+                  <HelpCircle className="w-5 h-5 text-blue-400" />
+                </div>
+                <div>
+                  <CardTitle className="text-white text-lg">Need Help?</CardTitle>
+                  <CardDescription className="text-slate-400 text-sm">Contact our support team</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <a
+                href={`https://t.me/${telegramUsername}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-4 bg-[#0088cc] hover:bg-[#0077b5] rounded-xl p-4 transition-colors active:scale-[0.98]"
+              >
+                <div className="p-3 bg-white/10 rounded-xl">
+                  <svg className="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <p className="text-white font-semibold">Contact on Telegram</p>
+                  <p className="text-white/70 text-sm">@{telegramUsername}</p>
+                </div>
+                <MessageCircle className="w-5 h-5 text-white/50" />
+              </a>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
