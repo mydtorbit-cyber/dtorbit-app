@@ -1053,7 +1053,7 @@ async function handleUpdateSettings(request) {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses } = body;
+    const { usdtBuyRate, maxOrderLimit, minWithdrawal, maxWithdrawal, walletAddresses, referral, depositFee } = body;
 
     let settings = await Settings.findOne();
     if (!settings) {
@@ -1067,6 +1067,26 @@ async function handleUpdateSettings(request) {
     if (minWithdrawal !== undefined) settings.minWithdrawal = minWithdrawal;
     if (maxWithdrawal !== undefined) settings.maxWithdrawal = maxWithdrawal;
     if (walletAddresses !== undefined) settings.walletAddresses = walletAddresses;
+    
+    // Update referral settings
+    if (referral !== undefined) {
+      settings.referral = {
+        enabled: referral.enabled ?? settings.referral?.enabled ?? true,
+        commissionType: referral.commissionType || settings.referral?.commissionType || 'percentage',
+        commissionValue: referral.commissionValue ?? settings.referral?.commissionValue ?? 5,
+        minWithdrawal: referral.minWithdrawal ?? settings.referral?.minWithdrawal ?? 100
+      };
+    }
+
+    // Update deposit fee settings
+    if (depositFee !== undefined) {
+      settings.depositFee = {
+        enabled: depositFee.enabled ?? settings.depositFee?.enabled ?? true,
+        threshold: depositFee.threshold ?? settings.depositFee?.threshold ?? 500,
+        feeAmount: depositFee.feeAmount ?? settings.depositFee?.feeAmount ?? 1.5,
+        minDeposit: depositFee.minDeposit ?? settings.depositFee?.minDeposit ?? 2
+      };
+    }
 
     settings.updatedAt = new Date();
     settings.updatedBy = admin.id;
