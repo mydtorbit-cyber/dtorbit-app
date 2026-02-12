@@ -32,6 +32,12 @@ const walletSchema = new mongoose.Schema({
   }
 });
 
-walletSchema.index({ userId: 1 });
+walletSchema.pre('save', function(next) {
+  this.updatedAt = new Date();
+  next();
+});
+
+// userId already has unique:true in schema, no duplicate index needed
+// walletSchema.index({ userId: 1 });
 
 export default mongoose.models.Wallet || mongoose.model('Wallet', walletSchema);
