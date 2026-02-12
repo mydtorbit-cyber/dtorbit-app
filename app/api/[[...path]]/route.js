@@ -2041,7 +2041,7 @@ async function sendWelcomeEmail(email, fullName, tempPassword) {
                   <!-- Header -->
                   <tr>
                     <td style="padding: 32px 32px 24px; text-align: center; border-bottom: 1px solid #2a3441;">
-                      <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">🚀 DT Orbit</h1>
+                      <img src="${baseUrl}/assets/logo.png" alt="DT Orbit" style="height: 50px; width: auto; margin-bottom: 8px;" />
                       <p style="margin: 8px 0 0; color: #64748b; font-size: 14px;">P2P USDT Exchange</p>
                     </td>
                   </tr>
