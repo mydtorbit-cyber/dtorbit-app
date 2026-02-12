@@ -898,15 +898,22 @@ async function handleGetAllTransactions(request) {
   }
 }
 
-async function handleApproveDeposit(request, transactionId) {
+async function handleApproveDeposit(request) {
   try {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { adminNote } = body;
+    const { transactionId, adminNote } = body;
 
-    const transaction = await Transaction.findOne({ transactionId, type: 'deposit' });
-    if (!transaction) {
+    if (!transactionId) {
+      return NextResponse.json(
+        { error: 'Transaction ID is required' },
+        { status: 400 }
+      );
+    }
+
+    const transaction = await Transaction.findById(transactionId);
+    if (!transaction || transaction.type !== 'deposit') {
       return NextResponse.json(
         { error: 'Deposit transaction not found' },
         { status: 404 }
@@ -949,7 +956,7 @@ async function handleApproveDeposit(request, transactionId) {
       conversionRate: transaction.conversionRate,
       inrAmount: transaction.inrAmount,
       userId: transaction.userId
-    }, transactionId);
+    }, transaction._id);
 
     return NextResponse.json({
       success: true,
@@ -965,12 +972,19 @@ async function handleApproveDeposit(request, transactionId) {
   }
 }
 
-async function handleRejectDeposit(request, transactionId) {
+async function handleRejectDeposit(request) {
   try {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { rejectionReason } = body;
+    const { transactionId, rejectionReason } = body;
+
+    if (!transactionId) {
+      return NextResponse.json(
+        { error: 'Transaction ID is required' },
+        { status: 400 }
+      );
+    }
 
     if (!rejectionReason || rejectionReason.trim().length === 0) {
       return NextResponse.json(
@@ -979,8 +993,8 @@ async function handleRejectDeposit(request, transactionId) {
       );
     }
 
-    const transaction = await Transaction.findOne({ transactionId, type: 'deposit' });
-    if (!transaction) {
+    const transaction = await Transaction.findById(transactionId);
+    if (!transaction || transaction.type !== 'deposit') {
       return NextResponse.json(
         { error: 'Deposit transaction not found' },
         { status: 404 }
@@ -1003,10 +1017,10 @@ async function handleRejectDeposit(request, transactionId) {
 
     await logAdminAction(admin.id, 'REJECT_DEPOSIT', {
       transactionId: transaction.transactionId,
-      amount: transaction.amount,
+      amount: transaction.inrAmount,
       userId: transaction.userId,
       rejectionReason
-    }, transactionId);
+    }, transaction._id);
 
     return NextResponse.json({
       success: true,
@@ -1022,15 +1036,22 @@ async function handleRejectDeposit(request, transactionId) {
   }
 }
 
-async function handleApproveWithdrawal(request, transactionId) {
+async function handleApproveWithdrawal(request) {
   try {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { adminNote } = body;
+    const { transactionId, adminNote } = body;
 
-    const transaction = await Transaction.findOne({ transactionId, type: 'withdrawal' });
-    if (!transaction) {
+    if (!transactionId) {
+      return NextResponse.json(
+        { error: 'Transaction ID is required' },
+        { status: 400 }
+      );
+    }
+
+    const transaction = await Transaction.findById(transactionId);
+    if (!transaction || transaction.type !== 'withdrawal') {
       return NextResponse.json(
         { error: 'Withdrawal transaction not found' },
         { status: 404 }
