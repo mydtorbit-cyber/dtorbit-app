@@ -576,3 +576,116 @@ export function SystemSettings({ settings, onUpdate, loading }) {
     </div>
   );
 }
+
+// Support Contact Settings Component
+export function SupportSettings({ settings, onUpdate, loading }) {
+  const [telegramUsername, setTelegramUsername] = useState(settings?.support?.telegramUsername || '');
+  const [email, setEmail] = useState(settings?.support?.email || '');
+
+  useEffect(() => {
+    if (settings?.support) {
+      setTelegramUsername(settings.support.telegramUsername || '');
+      setEmail(settings.support.email || '');
+    }
+  }, [settings]);
+
+  const handleSave = () => {
+    onUpdate({
+      support: {
+        telegramUsername: telegramUsername.replace('@', '').trim(),
+        email: email.trim()
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="p-3 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-xl">
+          <Mail className="w-6 h-6 text-white" />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold text-white">Support Contact Settings</h2>
+          <p className="text-sm text-slate-500">Configure customer support channels</p>
+        </div>
+      </div>
+
+      <Card className="bg-[#0f1419] border-slate-800/50">
+        <CardContent className="pt-6 space-y-6">
+          {/* Telegram Username */}
+          <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <svg className="w-6 h-6 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+              </svg>
+              <div>
+                <p className="text-white font-medium">Telegram Support ID</p>
+                <p className="text-sm text-slate-500">Username without @ symbol</p>
+              </div>
+            </div>
+            <Input
+              value={telegramUsername}
+              onChange={(e) => setTelegramUsername(e.target.value)}
+              placeholder="dtorbit_support"
+              className="bg-slate-800 border-slate-700 text-white"
+            />
+            {telegramUsername && (
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-xs text-slate-500">Preview:</span>
+                <a 
+                  href={`https://t.me/${telegramUsername.replace('@', '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-blue-400 hover:underline"
+                >
+                  t.me/{telegramUsername.replace('@', '')}
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* Support Email */}
+          <div className="p-4 bg-slate-800/30 rounded-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <Mail className="w-6 h-6 text-slate-400" />
+              <div>
+                <p className="text-white font-medium">Support Email</p>
+                <p className="text-sm text-slate-500">Customer support email address</p>
+              </div>
+            </div>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="support@dtorbit.com"
+              className="bg-slate-800 border-slate-700 text-white"
+            />
+          </div>
+
+          {/* Info Box */}
+          <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm text-yellow-400 font-medium">Important</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  These contact details will be displayed on the landing page and user dashboard. 
+                  Leave fields empty to hide them from users.
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Button 
+        onClick={handleSave} 
+        disabled={loading}
+        className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 h-12"
+      >
+        {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+        Save Support Settings
+      </Button>
+    </div>
+  );
+}
