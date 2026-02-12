@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import connectDB, { getModels } from '@/lib/db';
+import connectDB from '@/lib/db';
+import User from '@/models/User';
+import Wallet from '@/models/Wallet';
+import Transaction from '@/models/Transaction';
+import PayoutMethod from '@/models/PayoutMethod';
+import Settings from '@/models/Settings';
+import AdminLog from '@/models/AdminLog';
 import { generateToken, requireAuth, requireAdmin } from '@/lib/auth';
 import { saveUploadedFile, validateFileUpload } from '@/lib/upload';
 import { Resend } from 'resend';
