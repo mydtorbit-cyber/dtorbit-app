@@ -1355,42 +1355,82 @@ async function handleApproveWithdrawal(request) {
       );
     }
 
-    const transaction = await Transaction.findById(transactionId);
-    if (!transaction || transaction.type !== 'withdrawal') {
-      return NextResponse.json(
-        { error: 'Withdrawal transaction not found' },
-        { status: 404 }
-      );
-    }
+    // CRITICAL: Atomic update to prevent double processing
+    const transaction = await Transaction.findOneAndUpdate(
+      { 
+        _id: transactionId, 
+        type: 'withdrawal',
+        status: 'pending',
+        isWalletDebited: { $ne: true }
+      },
+      { 
+        $set: { 
+          status: 'completed',
+          isWalletDebited: true,
+          processedBy: admin.id,
+          processedAt: new Date(),
+          adminNote: adminNote || '',
+          updatedAt: new Date()
+        }
+      },
+      { new: true }
+    );
 
-    if (transaction.status !== 'pending') {
+    if (!transaction) {
+      const existingTx = await Transaction.findById(transactionId);
+      if (!existingTx) {
+        return NextResponse.json(
+          { error: 'Withdrawal transaction not found' },
+          { status: 404 }
+        );
+      }
+      if (existingTx.status !== 'pending') {
+        return NextResponse.json(
+          { error: `Transaction already ${existingTx.status}. Cannot process again.` },
+          { status: 400 }
+        );
+      }
+      if (existingTx.isWalletDebited === true) {
+        return NextResponse.json(
+          { error: 'Wallet already debited for this transaction. Duplicate debit prevented.' },
+          { status: 400 }
+        );
+      }
       return NextResponse.json(
-        { error: 'Transaction already processed' },
+        { error: 'Transaction cannot be processed' },
         { status: 400 }
       );
     }
 
-    // Update wallet - remove from locked balance and total balance (INR)
-    const wallet = await Wallet.findOne({ userId: transaction.userId });
-    if (!wallet) {
+    // CRITICAL: Atomic wallet update
+    const walletUpdate = await Wallet.findOneAndUpdate(
+      { 
+        userId: transaction.userId,
+        inrLockedBalance: { $gte: transaction.inrAmount }  // Ensure sufficient locked balance
+      },
+      { 
+        $inc: { 
+          inrLockedBalance: -transaction.inrAmount,
+          inrTotalBalance: -transaction.inrAmount
+        },
+        $set: { updatedAt: new Date() }
+      },
+      { new: true }
+    );
+
+    if (!walletUpdate) {
+      // Rollback transaction status
+      await Transaction.findByIdAndUpdate(transactionId, {
+        status: 'pending',
+        isWalletDebited: false,
+        processedBy: null,
+        processedAt: null
+      });
       return NextResponse.json(
-        { error: 'Wallet not found' },
-        { status: 404 }
+        { error: 'Wallet update failed. Transaction rolled back.' },
+        { status: 400 }
       );
     }
-
-    wallet.inrLockedBalance -= transaction.inrAmount;
-    wallet.inrTotalBalance -= transaction.inrAmount;
-    wallet.updatedAt = new Date();
-    await wallet.save();
-
-    // Update transaction
-    transaction.status = 'completed';
-    transaction.processedBy = admin.id;
-    transaction.processedAt = new Date();
-    transaction.adminNote = adminNote || '';
-    transaction.updatedAt = new Date();
-    await transaction.save();
 
     await logAdminAction(admin.id, 'APPROVE_WITHDRAWAL', {
       transactionId: transaction.transactionId,
