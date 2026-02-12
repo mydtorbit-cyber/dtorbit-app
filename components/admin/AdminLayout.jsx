@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 const menuItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'users', label: 'Users', icon: Users },
+  { id: 'migration', label: 'User Migration', icon: UserPlus },
   { id: 'deposits', label: 'Deposits', icon: ArrowDownCircle, badgeKey: 'pendingDeposits' },
   { id: 'withdrawals', label: 'Withdrawals', icon: ArrowUpCircle, badgeKey: 'pendingWithdrawals' },
   { id: 'referral', label: 'Referral System', icon: Gift },
