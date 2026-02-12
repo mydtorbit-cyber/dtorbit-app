@@ -957,6 +957,10 @@ async function handleGetSettings(request) {
         maxOrderLimit: 50000,
         minWithdrawal: 10,
         maxWithdrawal: 10000,
+        wallets: {
+          TRC20: { address: '', enabled: true },
+          BEP20: { address: '', enabled: true }
+        },
         walletAddresses: {
           TRC20: '',
           BEP20: ''
@@ -971,7 +975,12 @@ async function handleGetSettings(request) {
         maxOrderLimit: settings.maxOrderLimit,
         minWithdrawal: settings.minWithdrawal || 10,
         maxWithdrawal: settings.maxWithdrawal || 10000,
-        walletAddresses: settings.walletAddresses
+        wallets: settings.wallets || {
+          TRC20: { address: settings.walletAddresses?.TRC20 || '', enabled: true },
+          BEP20: { address: settings.walletAddresses?.BEP20 || '', enabled: true }
+        },
+        walletAddresses: settings.walletAddresses,
+        depositFee: settings.depositFee || { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 }
       }
     });
   } catch (error) {
