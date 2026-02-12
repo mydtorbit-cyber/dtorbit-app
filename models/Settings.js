@@ -74,6 +74,17 @@ const settingsSchema = new mongoose.Schema({
       default: 100  // Minimum INR to withdraw referral balance
     }
   },
+  // Support Contact Settings
+  support: {
+    telegramUsername: {
+      type: String,
+      default: ''  // e.g., "dtorbit_support" (without @)
+    },
+    email: {
+      type: String,
+      default: ''
+    }
+  },
   updatedAt: {
     type: Date,
     default: Date.now
