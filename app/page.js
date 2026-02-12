@@ -92,6 +92,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
 
   // Set initial tab based on user role
   useEffect(() => {
@@ -117,8 +119,25 @@ export default function App() {
     setRefreshKey(prev => prev + 1);
   };
 
+  // Handle opening auth screen
+  const handleOpenLogin = () => {
+    setAuthMode('login');
+    setShowAuth(true);
+  };
+
+  const handleOpenRegister = () => {
+    setAuthMode('register');
+    setShowAuth(true);
+  };
+
+  const handleAuthSuccess = () => {
+    setShowAuth(false);
+    checkAuth();
+  };
+
   const logout = () => {
     handleLogout();
+    setShowAuth(false);
     toast.success('Logged out successfully');
   };
 
@@ -126,10 +145,28 @@ export default function App() {
     return <LoadingSkeleton />;
   }
 
-  if (!isLoggedIn) {
+  // Show Landing Page if not logged in and auth screen not open
+  if (!isLoggedIn && !showAuth) {
     return (
       <>
-        <AuthScreen onLoginSuccess={checkAuth} />
+        <LandingPage 
+          onLogin={handleOpenLogin} 
+          onRegister={handleOpenRegister} 
+        />
+        <PWAInstallPrompt />
+      </>
+    );
+  }
+
+  // Show Auth Screen when user clicks login/register
+  if (!isLoggedIn && showAuth) {
+    return (
+      <>
+        <AuthScreen 
+          onLoginSuccess={handleAuthSuccess} 
+          initialMode={authMode}
+          onBack={() => setShowAuth(false)}
+        />
         <PWAInstallPrompt />
       </>
     );
