@@ -1887,6 +1887,8 @@ export async function POST(request, { params }) {
       return handleApproveWithdrawal(request);
     } else if (path === 'admin/withdrawal/reject') {
       return handleRejectWithdrawal(request);
+    } else if (path === 'admin/user/action') {
+      return handleAdminUserAction(request);
     }
 
     return NextResponse.json(
