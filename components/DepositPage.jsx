@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Copy } from 'lucide-react';
+import { Copy, Check, ArrowDownRight, Info, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function DepositPage() {
@@ -16,6 +16,8 @@ export default function DepositPage() {
   const [screenshot, setScreenshot] = useState(null);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(true);
 
   useEffect(() => {
     fetchSettings();
@@ -30,10 +32,14 @@ export default function DepositPage() {
       }
     } catch (error) {
       toast.error('Failed to load settings');
+    } finally {
+      setSettingsLoading(false);
     }
   };
 
   const walletAddress = settings?.walletAddresses?.[network] || 'Not configured';
+  const usdtRate = settings?.usdtBuyRate || 0;
+  const estimatedINR = amount ? (parseFloat(amount) * usdtRate).toFixed(2) : '0.00';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -78,122 +84,211 @@ export default function DepositPage() {
 
   const copyAddress = () => {
     navigator.clipboard.writeText(walletAddress);
+    setCopied(true);
     toast.success('Wallet address copied!');
+    setTimeout(() => setCopied(false), 2000);
   };
 
+  if (settingsLoading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-40 skeleton rounded-xl"></div>
+        <div className="h-64 skeleton rounded-xl"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-4 md:space-y-6">
+      {/* Header - Hidden on mobile */}
+      <div className="hidden md:block">
         <h1 className="text-3xl font-bold text-white">Deposit USDT</h1>
         <p className="text-slate-400 mt-1">Add funds to your wallet</p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Card className="bg-slate-900/50 border-slate-800">
-          <CardHeader>
-            <CardTitle className="text-white">Deposit Details</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label className="text-slate-300">Amount (USDT)</Label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                  className="bg-slate-800 border-slate-700 text-white"
-                />
+      {/* Rate Info Card */}
+      <Card className="bg-gradient-to-r from-cyan-500/10 to-blue-500/10 border-cyan-500/30">
+        <CardContent className="py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-cyan-500/20 rounded-xl">
+                <ArrowDownRight className="w-5 h-5 text-cyan-400" />
               </div>
-
               <div>
-                <Label className="text-slate-300">Network</Label>
-                <Select value={network} onValueChange={setNetwork}>
-                  <SelectTrigger className="bg-slate-800 border-slate-700 text-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-slate-800 border-slate-700">
-                    <SelectItem value="TRC20">TRC20</SelectItem>
-                    <SelectItem value="BEP20">BEP20</SelectItem>
-                  </SelectContent>
-                </Select>
+                <p className="text-xs text-slate-400">Current Rate</p>
+                <p className="text-lg font-bold text-white">₹{usdtRate} / USDT</p>
               </div>
+            </div>
+            {amount && (
+              <div className="text-right">
+                <p className="text-xs text-slate-400">You'll receive</p>
+                <p className="text-lg font-bold text-green-400">≈ ₹{estimatedINR}</p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
-              <div className="p-4 bg-slate-800/50 rounded-lg border border-slate-700">
-                <p className="text-sm text-slate-400 mb-2">Send to:</p>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-white font-mono text-sm break-all">{walletAddress}</p>
-                  <Button type="button" size="sm" variant="ghost" onClick={copyAddress}>
-                    <Copy className="w-4 h-4" />
-                  </Button>
+      {/* Main Form */}
+      <Card className="bg-slate-900/50 border-slate-800">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-white text-lg">Deposit Details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Amount */}
+            <div>
+              <Label className="text-slate-300 text-sm">Amount (USDT)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="1"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                placeholder="Enter USDT amount"
+                className="bg-slate-800 border-slate-700 text-white h-12 text-base rounded-xl"
+              />
+            </div>
+
+            {/* Network Selection */}
+            <div>
+              <Label className="text-slate-300 text-sm">Network</Label>
+              <div className="grid grid-cols-2 gap-3 mt-1">
+                {['TRC20', 'BEP20'].map((net) => (
+                  <button
+                    key={net}
+                    type="button"
+                    onClick={() => setNetwork(net)}
+                    className={`p-3 rounded-xl border-2 transition-all touch-target ${
+                      network === net
+                        ? 'border-cyan-500 bg-cyan-500/10 text-cyan-400'
+                        : 'border-slate-700 bg-slate-800 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    <p className="font-semibold">{net}</p>
+                    <p className="text-xs opacity-70">
+                      {net === 'TRC20' ? 'Tron Network' : 'BNB Chain'}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Wallet Address */}
+            <div className="p-4 bg-slate-800/50 rounded-xl border border-slate-700">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm text-slate-400">Send USDT to:</p>
+                <span className="text-xs bg-cyan-500/20 text-cyan-400 px-2 py-1 rounded-lg">
+                  {network}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <p className="flex-1 text-white font-mono text-sm break-all bg-slate-900/50 p-3 rounded-lg">
+                  {walletAddress}
+                </p>
+                <Button 
+                  type="button" 
+                  size="sm" 
+                  variant="ghost" 
+                  onClick={copyAddress}
+                  className="shrink-0 h-10 w-10 p-0 hover:bg-cyan-500/20"
+                >
+                  {copied ? (
+                    <Check className="w-4 h-4 text-green-400" />
+                  ) : (
+                    <Copy className="w-4 h-4 text-cyan-400" />
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            {/* Transaction Hash */}
+            <div>
+              <Label className="text-slate-300 text-sm">Transaction Hash *</Label>
+              <Input
+                type="text"
+                value={transactionHash}
+                onChange={(e) => setTransactionHash(e.target.value)}
+                required
+                placeholder="Paste your transaction hash"
+                className="bg-slate-800 border-slate-700 text-white h-12 text-base rounded-xl font-mono"
+              />
+            </div>
+
+            {/* Screenshot */}
+            <div>
+              <Label className="text-slate-300 text-sm">Screenshot (Optional)</Label>
+              <Input
+                id="screenshot"
+                type="file"
+                accept="image/*"
+                onChange={(e) => setScreenshot(e.target.files[0])}
+                className="bg-slate-800 border-slate-700 text-white h-12 rounded-xl file:bg-slate-700 file:text-white file:border-0 file:rounded-lg file:mr-3"
+              />
+              {screenshot && (
+                <p className="text-xs text-green-400 mt-1">✓ {screenshot.name}</p>
+              )}
+            </div>
+
+            {/* Submit Button */}
+            <Button 
+              type="submit" 
+              disabled={loading || !amount || !transactionHash} 
+              className="w-full bg-gradient-to-r from-cyan-500 to-blue-500 h-12 text-base font-semibold rounded-xl touch-target disabled:opacity-50"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                'Submit Deposit Request'
+              )}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Instructions - Collapsible on mobile */}
+      <Card className="bg-slate-900/50 border-slate-800">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-white text-lg flex items-center gap-2">
+            <Info className="w-5 h-5 text-cyan-400" />
+            How it works
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {[
+              { step: 1, title: 'Select Network', desc: 'Choose TRC20 or BEP20 based on your wallet' },
+              { step: 2, title: 'Send USDT', desc: 'Transfer USDT to the address shown above' },
+              { step: 3, title: 'Submit Hash', desc: 'Paste your transaction hash for verification' },
+              { step: 4, title: 'Get INR Credit', desc: 'After approval, INR will be credited to your wallet' },
+            ].map((item) => (
+              <div key={item.step} className="flex gap-3">
+                <div className="bg-gradient-to-r from-cyan-500/20 to-blue-500/20 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0 font-bold text-sm">
+                  {item.step}
+                </div>
+                <div>
+                  <h3 className="font-semibold text-white text-sm">{item.title}</h3>
+                  <p className="text-slate-400 text-xs">{item.desc}</p>
                 </div>
               </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
-              <div>
-                <Label className="text-slate-300">Transaction Hash</Label>
-                <Input
-                  type="text"
-                  value={transactionHash}
-                  onChange={(e) => setTransactionHash(e.target.value)}
-                  required
-                  className="bg-slate-800 border-slate-700 text-white font-mono"
-                />
-              </div>
-
-              <div>
-                <Label className="text-slate-300">Screenshot (Optional)</Label>
-                <Input
-                  id="screenshot"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setScreenshot(e.target.files[0])}
-                  className="bg-slate-800 border-slate-700 text-white"
-                />
-              </div>
-
-              <Button type="submit" disabled={loading} className="w-full bg-cyan-500">
-                {loading ? 'Submitting...' : 'Submit Deposit'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-slate-900/50 border-slate-800">
-          <CardHeader>
-            <CardTitle className="text-white">Instructions</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm text-slate-300">
-            <div className="flex gap-3">
-              <div className="bg-cyan-500/10 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0">1</div>
-              <div>
-                <h3 className="font-semibold text-white">Select Network</h3>
-                <p className="text-slate-400">Choose TRC20 or BEP20</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="bg-cyan-500/10 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0">2</div>
-              <div>
-                <h3 className="font-semibold text-white">Send USDT</h3>
-                <p className="text-slate-400">Send to the wallet address shown</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="bg-cyan-500/10 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0">3</div>
-              <div>
-                <h3 className="font-semibold text-white">Submit Hash</h3>
-                <p className="text-slate-400">Paste transaction hash here</p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <div className="bg-cyan-500/10 text-cyan-400 w-8 h-8 rounded-full flex items-center justify-center shrink-0">4</div>
-              <div>
-                <h3 className="font-semibold text-white">Wait for Approval</h3>
-                <p className="text-slate-400">Admin will verify and credit your wallet</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Warning */}
+      <div className="flex items-start gap-3 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl">
+        <AlertCircle className="w-5 h-5 text-yellow-400 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-yellow-400 font-medium text-sm">Important</p>
+          <p className="text-yellow-400/70 text-xs mt-1">
+            Only send USDT on the selected network. Sending other tokens or using wrong network may result in permanent loss.
+          </p>
+        </div>
       </div>
     </div>
   );
