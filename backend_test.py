@@ -12,7 +12,7 @@ import string
 from typing import Dict, Any, Optional
 
 # Configuration
-BASE_URL = "https://referral-orbit-1.preview.emergentagent.com/api"
+BASE_URL = "https://wallet-networks.preview.emergentagent.com/api"
 ADMIN_EMAIL = "admin@dtorbit.com"
 ADMIN_PASSWORD = "ChangeMe123!"
 
