@@ -294,11 +294,30 @@ export default function AdminDashboard() {
                         <div>
                           <p className="text-white font-semibold">{tx.transactionId}</p>
                           <p className="text-sm text-slate-400">{tx.userId?.email}</p>
+                          <p className="text-xs text-slate-500">
+                            {new Date(tx.createdAt).toLocaleString('en-IN')}
+                          </p>
                         </div>
                         <div className="text-right">
-                          <p className={`text-xl font-bold ${tx.type === 'deposit' ? 'text-green-400' : 'text-red-400'}`}>
-                            {tx.amount} USDT
-                          </p>
+                          {tx.type === 'deposit' ? (
+                            <div>
+                              <p className="text-xl font-bold text-green-400">
+                                {tx.originalUsdtAmount || tx.usdtAmount} USDT
+                              </p>
+                              {tx.transactionFeeUsdt > 0 && (
+                                <p className="text-xs text-yellow-400">
+                                  Fee: {tx.transactionFeeUsdt} USDT
+                                </p>
+                              )}
+                              <p className="text-sm text-cyan-400">
+                                ₹{tx.inrAmount?.toFixed(2)}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-xl font-bold text-red-400">
+                              ₹{tx.inrAmount?.toFixed(2)}
+                            </p>
+                          )}
                           {getStatusBadge(tx.status)}
                         </div>
                       </div>
