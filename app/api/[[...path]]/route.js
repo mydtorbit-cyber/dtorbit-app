@@ -1031,23 +1031,24 @@ async function handleGetAdminStats(request) {
     const pendingDeposits = await Transaction.countDocuments({ type: 'deposit', status: 'pending' });
     const pendingWithdrawals = await Transaction.countDocuments({ type: 'withdrawal', status: 'pending' });
     
-    // Use aggregation pipeline for efficient calculation
+    // Use aggregation pipeline for INR amounts
     const depositStats = await Transaction.aggregate([
       { $match: { type: 'deposit', status: 'completed' } },
-      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+      { $group: { _id: null, totalInr: { $sum: '$inrAmount' }, totalUsdt: { $sum: '$usdtAmount' }, count: { $sum: 1 } } }
     ]);
     
     const withdrawalStats = await Transaction.aggregate([
       { $match: { type: 'withdrawal', status: 'completed' } },
-      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+      { $group: { _id: null, totalInr: { $sum: '$inrAmount' }, count: { $sum: 1 } } }
     ]);
 
-    const totalDepositAmount = depositStats[0]?.total || 0;
-    const totalWithdrawalAmount = withdrawalStats[0]?.total || 0;
+    const totalDepositInr = depositStats[0]?.totalInr || 0;
+    const totalDepositUsdt = depositStats[0]?.totalUsdt || 0;
+    const totalWithdrawalInr = withdrawalStats[0]?.totalInr || 0;
 
     const totalUsers = await User.countDocuments({ role: 'user' });
     const totalWalletBalance = await Wallet.aggregate([
-      { $group: { _id: null, total: { $sum: '$totalBalance' } } }
+      { $group: { _id: null, total: { $sum: '$inrTotalBalance' } } }
     ]);
 
     return NextResponse.json({
@@ -1057,11 +1058,12 @@ async function handleGetAdminStats(request) {
         totalWithdrawals,
         pendingDeposits,
         pendingWithdrawals,
-        totalDepositAmount: totalDepositAmount.toFixed(2),
-        totalWithdrawalAmount: totalWithdrawalAmount.toFixed(2),
-        netFlow: (totalDepositAmount - totalWithdrawalAmount).toFixed(2),
+        totalDepositInr: totalDepositInr.toFixed(2),
+        totalDepositUsdt: totalDepositUsdt.toFixed(2),
+        totalWithdrawalInr: totalWithdrawalInr.toFixed(2),
+        netFlowInr: (totalDepositInr - totalWithdrawalInr).toFixed(2),
         totalUsers,
-        totalPlatformBalance: totalWalletBalance[0]?.total?.toFixed(2) || '0.00'
+        totalPlatformBalanceInr: totalWalletBalance[0]?.total?.toFixed(2) || '0.00'
       }
     });
   } catch (error) {
