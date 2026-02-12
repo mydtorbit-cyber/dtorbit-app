@@ -105,18 +105,20 @@ export default function AdminLayout({ children, activeTab, onTabChange, adminUse
         <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/50">
           {!collapsed && (
             <div className="flex items-center gap-2">
-              <div className="w-9 h-9 bg-gradient-to-br from-orange-500 to-red-600 rounded-xl flex items-center justify-center">
-                <Shield className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <span className="text-white font-bold">Admin Panel</span>
-                <p className="text-[10px] text-slate-500">DT Orbit Exchange</p>
-              </div>
+              <img 
+                src="/assets/logo.png" 
+                alt="DT Orbit Admin" 
+                className="h-9 w-auto"
+              />
             </div>
           )}
           {collapsed && (
-            <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-600 rounded-xl flex items-center justify-center mx-auto">
-              <Shield className="w-6 h-6 text-white" />
+            <div className="mx-auto">
+              <img 
+                src="/assets/logo.png" 
+                alt="DT Orbit" 
+                className="h-10 w-auto"
+              />
             </div>
           )}
           <button
