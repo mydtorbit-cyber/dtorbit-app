@@ -22,11 +22,9 @@ function LoadingSkeleton() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex flex-col items-center justify-center p-4">
       <div className="relative">
-        {/* Animated logo */}
         <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 rounded-2xl animate-pulse">
           <Wallet className="w-10 h-10 text-white" />
         </div>
-        {/* Spinning ring */}
         <div className="absolute inset-0 border-4 border-transparent border-t-cyan-500 rounded-full animate-spin" style={{ width: '80px', height: '80px', top: '-10px', left: '-10px' }}></div>
       </div>
       <h1 className="text-xl font-bold text-white mt-6 gradient-text">DT Orbit</h1>
@@ -45,11 +43,11 @@ function PageWrapper({ children, pageKey }) {
 }
 
 // Mobile Header Component
-function MobileHeader({ user, activeTab }) {
+function MobileHeader({ activeTab, onRefresh }) {
   const getPageTitle = () => {
     const titles = {
       'dashboard': 'Dashboard',
-      'wallet': 'Wallet',
+      'wallet': 'Transaction History',
       'deposit': 'Deposit USDT',
       'withdraw': 'Withdraw INR',
       'payout-methods': 'Payout Methods',
@@ -75,7 +73,7 @@ function MobileHeader({ user, activeTab }) {
         </div>
         <div className="flex items-center gap-2">
           <button 
-            onClick={() => window.location.reload()}
+            onClick={onRefresh}
             className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
           >
             <RefreshCw className="w-5 h-5" />
@@ -90,6 +88,7 @@ export default function App() {
   const { isLoggedIn, user, loading, showPasswordChange, setShowPasswordChange, checkAuth, handleLogout } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Set initial tab based on user role
   useEffect(() => {
@@ -108,6 +107,11 @@ export default function App() {
       setActiveTab(newTab);
       setIsTransitioning(false);
     }, 100);
+  };
+
+  // Handle refresh
+  const handleRefresh = () => {
+    setRefreshKey(prev => prev + 1);
   };
 
   const logout = () => {
@@ -142,19 +146,19 @@ export default function App() {
 
     switch (activeTab) {
       case 'dashboard':
-        return <DashboardHome />;
+        return <DashboardHome key={refreshKey} onNavigate={handleTabChange} />;
       case 'wallet':
-        return <WalletPage />;
+        return <WalletPage key={refreshKey} onNavigate={handleTabChange} />;
       case 'deposit':
-        return <DepositPage />;
+        return <DepositPage key={refreshKey} onSuccess={() => { handleTabChange('wallet'); }} />;
       case 'withdraw':
-        return <WithdrawPage />;
+        return <WithdrawPage key={refreshKey} onNavigate={handleTabChange} onSuccess={() => { handleTabChange('wallet'); }} />;
       case 'payout-methods':
-        return <PayoutMethodsPage />;
+        return <PayoutMethodsPage key={refreshKey} />;
       case 'settings':
         return <SettingsPage user={user} onLogout={logout} />;
       default:
-        return <DashboardHome />;
+        return <DashboardHome key={refreshKey} onNavigate={handleTabChange} />;
     }
   };
 
@@ -166,7 +170,7 @@ export default function App() {
       </div>
 
       {/* Mobile Header */}
-      <MobileHeader user={user} activeTab={activeTab} />
+      <MobileHeader activeTab={activeTab} onRefresh={handleRefresh} />
 
       {/* Main Content */}
       <main className={`
