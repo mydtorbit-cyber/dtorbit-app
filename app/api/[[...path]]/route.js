@@ -1089,9 +1089,9 @@ async function handleApproveWithdrawal(request) {
 
     await logAdminAction(admin.id, 'APPROVE_WITHDRAWAL', {
       transactionId: transaction.transactionId,
-      amount: transaction.amount,
+      amount: transaction.inrAmount,
       userId: transaction.userId
-    }, transactionId);
+    }, transaction._id);
 
     return NextResponse.json({
       success: true,
@@ -1107,12 +1107,19 @@ async function handleApproveWithdrawal(request) {
   }
 }
 
-async function handleRejectWithdrawal(request, transactionId) {
+async function handleRejectWithdrawal(request) {
   try {
     await connectDB();
     const admin = requireAdmin(request);
     const body = await request.json();
-    const { rejectionReason } = body;
+    const { transactionId, rejectionReason } = body;
+
+    if (!transactionId) {
+      return NextResponse.json(
+        { error: 'Transaction ID is required' },
+        { status: 400 }
+      );
+    }
 
     if (!rejectionReason || rejectionReason.trim().length === 0) {
       return NextResponse.json(
@@ -1121,8 +1128,8 @@ async function handleRejectWithdrawal(request, transactionId) {
       );
     }
 
-    const transaction = await Transaction.findOne({ transactionId, type: 'withdrawal' });
-    if (!transaction) {
+    const transaction = await Transaction.findById(transactionId);
+    if (!transaction || transaction.type !== 'withdrawal') {
       return NextResponse.json(
         { error: 'Withdrawal transaction not found' },
         { status: 404 }
