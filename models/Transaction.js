@@ -13,13 +13,27 @@ const transactionSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['deposit', 'withdrawal', 'admin_adjustment'],
+    enum: ['deposit', 'withdrawal', 'referral_bonus', 'referral_withdrawal', 'admin_adjustment'],
     required: true
   },
-  usdtAmount: {
+  // USDT Amount fields (for deposits)
+  originalUsdtAmount: {
     type: Number,
     required: function() { return this.type === 'deposit'; }
   },
+  transactionFeeUsdt: {
+    type: Number,
+    default: 0
+  },
+  netUsdtAmount: {
+    type: Number,
+    required: function() { return this.type === 'deposit'; }
+  },
+  // Legacy field for backward compatibility
+  usdtAmount: {
+    type: Number
+  },
+  // INR Amount
   inrAmount: {
     type: Number,
     required: true
@@ -35,13 +49,11 @@ const transactionSchema = new mongoose.Schema({
   },
   network: {
     type: String,
-    enum: ['TRC20', 'BEP20'],
-    required: function() { return this.type === 'deposit'; }
+    enum: ['TRC20', 'BEP20']
   },
   transactionHash: {
     type: String,
-    sparse: true,
-    unique: true
+    sparse: true
   },
   screenshot: {
     type: String,
@@ -54,6 +66,19 @@ const transactionSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'PayoutMethod'
   },
+  // Referral fields
+  sourceUserId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  sourceTransactionId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Transaction'
+  },
+  referralCommissionRate: {
+    type: Number
+  },
+  // Admin fields
   rejectionReason: {
     type: String,
     default: null
@@ -80,8 +105,8 @@ const transactionSchema = new mongoose.Schema({
 });
 
 transactionSchema.index({ userId: 1, createdAt: -1 });
-transactionSchema.index({ transactionHash: 1 });
 transactionSchema.index({ status: 1 });
 transactionSchema.index({ type: 1 });
+transactionSchema.index({ transactionHash: 1 }, { sparse: true, unique: true });
 
 export default mongoose.models.Transaction || mongoose.model('Transaction', transactionSchema);
