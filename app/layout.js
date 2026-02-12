@@ -1,17 +1,18 @@
 import './globals.css'
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: 'cover',
+  themeColor: '#0f172a',
+}
+
 export const metadata = {
   title: 'DT Orbit - Secure P2P USDT Exchange',
   description: 'Buy & Sell USDT securely with INR. Fast, reliable P2P crypto exchange.',
   manifest: '/manifest.json',
-  themeColor: '#0f172a',
-  viewport: {
-    width: 'device-width',
-    initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
-    viewportFit: 'cover',
-  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
