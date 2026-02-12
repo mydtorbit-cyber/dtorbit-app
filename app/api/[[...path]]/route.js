@@ -2197,12 +2197,12 @@ async function handleBulkImport(request) {
 
         // Generate temporary password
         const tempPassword = generateTempPassword();
-        const hashedPassword = await bcrypt.hash(tempPassword, 12);
+        // Don't hash manually - let the User model pre-save middleware handle it
 
         // Create user with migration flags
         const newUser = new User({
           email,
-          password: hashedPassword,
+          password: tempPassword, // Plain password - will be hashed by pre-save middleware
           role: 'user',
           forcePasswordChange: true,
           isMigrated: true,
