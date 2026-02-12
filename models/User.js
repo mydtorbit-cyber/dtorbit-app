@@ -113,7 +113,8 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 
-userSchema.index({ referralCode: 1 });
-userSchema.index({ referredBy: 1 });
+// Indexes are defined in schema with unique/sparse, no need to redeclare
+// userSchema.index({ referralCode: 1 }); - Already unique in schema
+// userSchema.index({ referredBy: 1 }); - Removed duplicate
 
 export default mongoose.models.User || mongoose.model('User', userSchema);
