@@ -1,6 +1,16 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 
+// Generate unique referral code
+function generateReferralCode() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let code = 'DTO';
+  for (let i = 0; i < 6; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
@@ -22,20 +32,62 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  // Referral System Fields
+  referralCode: {
+    type: String,
+    unique: true,
+    sparse: true
+  },
+  referredBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
+  },
+  totalReferralEarnings: {
+    type: Number,
+    default: 0
+  },
+  referralBalance: {
+    type: Number,
+    default: 0
+  },
+  referralCount: {
+    type: Number,
+    default: 0
+  },
   createdAt: {
     type: Date,
     default: Date.now
   }
 });
 
+// Generate referral code before save
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-  this.password = await bcrypt.hash(this.password, 12);
+  // Hash password if modified
+  if (this.isModified('password')) {
+    this.password = await bcrypt.hash(this.password, 12);
+  }
+  
+  // Generate referral code for new users (non-admin)
+  if (this.isNew && !this.referralCode && this.role === 'user') {
+    let code = generateReferralCode();
+    // Ensure uniqueness
+    let exists = await mongoose.models.User.findOne({ referralCode: code });
+    while (exists) {
+      code = generateReferralCode();
+      exists = await mongoose.models.User.findOne({ referralCode: code });
+    }
+    this.referralCode = code;
+  }
+  
   next();
 });
 
 userSchema.methods.comparePassword = async function(candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
+
+userSchema.index({ referralCode: 1 });
+userSchema.index({ referredBy: 1 });
 
 export default mongoose.models.User || mongoose.model('User', userSchema);
