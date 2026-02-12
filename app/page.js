@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import AuthScreen from '@/components/AuthScreen';
 import ChangePasswordScreen from '@/components/ChangePasswordScreen';
 import Sidebar from '@/components/Sidebar';
@@ -13,7 +14,6 @@ import WithdrawPage from '@/components/WithdrawPage';
 import ReferralPage from '@/components/ReferralPage';
 import PayoutMethodsPage from '@/components/PayoutMethodsPage';
 import SettingsPage from '@/components/SettingsPage';
-import AdminDashboard from '@/components/AdminDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Wallet, RefreshCw } from 'lucide-react';
