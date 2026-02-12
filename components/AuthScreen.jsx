@@ -76,8 +76,11 @@ export default function AuthScreen({ onLoginSuccess, initialMode = 'login', onBa
         {/* Logo Section */}
         <div className="text-center mb-8 animate-fadeIn">
           <div className="flex items-center justify-center mb-4">
-            <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 rounded-2xl shadow-lg shadow-cyan-500/30">
-              <Wallet className="w-10 h-10 text-white" />
+            <img 
+              src="/assets/logo.png" 
+              alt="DT Orbit" 
+              className="h-20 w-auto"
+            />
             </div>
           </div>
           <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 gradient-text">
