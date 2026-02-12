@@ -1,9 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AuthScreen from '@/components/AuthScreen';
 import ChangePasswordScreen from '@/components/ChangePasswordScreen';
 import Sidebar from '@/components/Sidebar';
+import BottomNavigation from '@/components/BottomNavigation';
+import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import DashboardHome from '@/components/DashboardHome';
 import WalletPage from '@/components/WalletPage';
 import DepositPage from '@/components/DepositPage';
@@ -13,10 +15,100 @@ import SettingsPage from '@/components/SettingsPage';
 import AdminDashboard from '@/components/AdminDashboard';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { Wallet, RefreshCw } from 'lucide-react';
+
+// Loading Skeleton Component
+function LoadingSkeleton() {
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex flex-col items-center justify-center p-4">
+      <div className="relative">
+        {/* Animated logo */}
+        <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-4 rounded-2xl animate-pulse">
+          <Wallet className="w-10 h-10 text-white" />
+        </div>
+        {/* Spinning ring */}
+        <div className="absolute inset-0 border-4 border-transparent border-t-cyan-500 rounded-full animate-spin" style={{ width: '80px', height: '80px', top: '-10px', left: '-10px' }}></div>
+      </div>
+      <h1 className="text-xl font-bold text-white mt-6 gradient-text">DT Orbit</h1>
+      <p className="text-slate-400 text-sm mt-2">Loading...</p>
+    </div>
+  );
+}
+
+// Page Wrapper for smooth transitions
+function PageWrapper({ children, pageKey }) {
+  return (
+    <div key={pageKey} className="page-transition w-full h-full">
+      {children}
+    </div>
+  );
+}
+
+// Mobile Header Component
+function MobileHeader({ user, activeTab }) {
+  const getPageTitle = () => {
+    const titles = {
+      'dashboard': 'Dashboard',
+      'wallet': 'Wallet',
+      'deposit': 'Deposit USDT',
+      'withdraw': 'Withdraw INR',
+      'payout-methods': 'Payout Methods',
+      'settings': 'Settings',
+      'admin-dashboard': 'Admin Dashboard',
+      'admin-transactions': 'Transactions',
+      'admin-users': 'Users',
+      'admin-settings': 'Settings',
+    };
+    return titles[activeTab] || 'DT Orbit';
+  };
+
+  return (
+    <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-lg border-b border-slate-800 px-4 py-3 safe-area-top md:hidden">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="bg-gradient-to-r from-cyan-500 to-blue-500 p-2 rounded-xl">
+            <Wallet className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-white">{getPageTitle()}</h1>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => window.location.reload()}
+            className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
+          >
+            <RefreshCw className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
 
 export default function App() {
   const { isLoggedIn, user, loading, showPasswordChange, setShowPasswordChange, checkAuth, handleLogout } = useAuth();
-  const [activeTab, setActiveTab] = useState(user?.role === 'admin' ? 'admin-dashboard' : 'dashboard');
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
+  // Set initial tab based on user role
+  useEffect(() => {
+    if (user?.role === 'admin') {
+      setActiveTab('admin-dashboard');
+    } else {
+      setActiveTab('dashboard');
+    }
+  }, [user?.role]);
+
+  // Handle tab change with transition
+  const handleTabChange = (newTab) => {
+    if (newTab === activeTab) return;
+    setIsTransitioning(true);
+    setTimeout(() => {
+      setActiveTab(newTab);
+      setIsTransitioning(false);
+    }, 100);
+  };
 
   const logout = () => {
     handleLogout();
@@ -24,45 +116,83 @@ export default function App() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex items-center justify-center">
-        <div className="text-white text-xl">Loading...</div>
-      </div>
-    );
+    return <LoadingSkeleton />;
   }
 
   if (!isLoggedIn) {
-    return <AuthScreen onLoginSuccess={checkAuth} />;
+    return (
+      <>
+        <AuthScreen onLoginSuccess={checkAuth} />
+        <PWAInstallPrompt />
+      </>
+    );
   }
 
   if (showPasswordChange && user?.forcePasswordChange) {
     return <ChangePasswordScreen onSuccess={() => { setShowPasswordChange(false); checkAuth(); }} />;
   }
 
-  // Admin Dashboard
-  if (user?.role === 'admin') {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex">
-        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={logout} />
-        <div className="flex-1 p-8 overflow-auto">
-          <AdminDashboard />
-        </div>
-      </div>
-    );
-  }
+  const isAdmin = user?.role === 'admin';
 
-  // User Dashboard with Wallet System
+  // Render page content based on active tab
+  const renderPageContent = () => {
+    if (isAdmin) {
+      return <AdminDashboard activeTab={activeTab} setActiveTab={handleTabChange} />;
+    }
+
+    switch (activeTab) {
+      case 'dashboard':
+        return <DashboardHome />;
+      case 'wallet':
+        return <WalletPage />;
+      case 'deposit':
+        return <DepositPage />;
+      case 'withdraw':
+        return <WithdrawPage />;
+      case 'payout-methods':
+        return <PayoutMethodsPage />;
+      case 'settings':
+        return <SettingsPage user={user} onLogout={logout} />;
+      default:
+        return <DashboardHome />;
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 flex">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={logout} />
-      <div className="flex-1 p-8 overflow-auto">
-        {activeTab === 'dashboard' && <DashboardHome />}
-        {activeTab === 'wallet' && <WalletPage />}
-        {activeTab === 'deposit' && <DepositPage />}
-        {activeTab === 'withdraw' && <WithdrawPage />}
-        {activeTab === 'payout-methods' && <PayoutMethodsPage />}
-        {activeTab === 'settings' && <SettingsPage user={user} />}
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800">
+      {/* Desktop Sidebar - Hidden on mobile */}
+      <div className="hidden md:block fixed left-0 top-0 h-full z-40">
+        <Sidebar activeTab={activeTab} setActiveTab={handleTabChange} user={user} onLogout={logout} />
       </div>
+
+      {/* Mobile Header */}
+      <MobileHeader user={user} activeTab={activeTab} />
+
+      {/* Main Content */}
+      <main className={`
+        md:ml-64 
+        min-h-screen 
+        pb-nav 
+        md:pb-8
+        ${isTransitioning ? 'opacity-50' : 'opacity-100'}
+        transition-opacity duration-150
+      `}>
+        <div className="p-4 md:p-8">
+          <PageWrapper pageKey={activeTab}>
+            {renderPageContent()}
+          </PageWrapper>
+        </div>
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <BottomNavigation 
+        activeTab={activeTab} 
+        setActiveTab={handleTabChange} 
+        isAdmin={isAdmin}
+      />
+
+      {/* PWA Install Prompt */}
+      <PWAInstallPrompt />
     </div>
   );
 }
