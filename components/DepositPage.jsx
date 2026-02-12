@@ -5,12 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Copy, Check, ArrowDownRight, Info, AlertCircle, Loader2, CheckCircle } from 'lucide-react';
+import { Copy, Check, ArrowDownRight, Info, AlertCircle, Loader2, CheckCircle, Ban } from 'lucide-react';
 import { toast } from 'sonner';
+import { QRCodeSVG } from 'qrcode.react';
 
 export default function DepositPage({ onSuccess }) {
   const [amount, setAmount] = useState('');
-  const [network, setNetwork] = useState('TRC20');
+  const [network, setNetwork] = useState('');
   const [transactionHash, setTransactionHash] = useState('');
   const [screenshot, setScreenshot] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -30,6 +31,16 @@ export default function DepositPage({ onSuccess }) {
       if (response.ok) {
         const data = await response.json();
         setSettings(data.settings);
+        
+        // Auto-select first enabled network
+        const wallets = data.settings?.wallets;
+        if (wallets) {
+          if (wallets.TRC20?.enabled && wallets.TRC20?.address) {
+            setNetwork('TRC20');
+          } else if (wallets.BEP20?.enabled && wallets.BEP20?.address) {
+            setNetwork('BEP20');
+          }
+        }
       }
     } catch (error) {
       toast.error('Failed to load settings');
@@ -38,7 +49,14 @@ export default function DepositPage({ onSuccess }) {
     }
   };
 
-  const walletAddress = settings?.walletAddresses?.[network] || 'Not configured';
+  // Check enabled networks
+  const wallets = settings?.wallets || {};
+  const isTrc20Active = wallets.TRC20?.enabled && wallets.TRC20?.address;
+  const isBep20Active = wallets.BEP20?.enabled && wallets.BEP20?.address;
+  const anyNetworkEnabled = isTrc20Active || isBep20Active;
+  
+  // Get wallet address for selected network
+  const walletAddress = network ? (wallets[network]?.address || settings?.walletAddresses?.[network] || '') : '';
   const usdtRate = settings?.usdtBuyRate || 0;
   
   // Fee calculation
