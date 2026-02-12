@@ -149,6 +149,9 @@ function AdminDashboardContent() {
       case 'users':
         return <UserManagement getAuthHeaders={getAuthHeaders} />;
       
+      case 'migration':
+        return <BulkMigration getAuthHeaders={getAuthHeaders} />;
+      
       case 'deposits':
         return <TransactionManagement type="deposit" getAuthHeaders={getAuthHeaders} />;
       
