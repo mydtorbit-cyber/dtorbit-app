@@ -1123,82 +1123,131 @@ async function handleApproveDeposit(request) {
       );
     }
 
-    const transaction = await Transaction.findById(transactionId);
-    if (!transaction || transaction.type !== 'deposit') {
-      return NextResponse.json(
-        { error: 'Deposit transaction not found' },
-        { status: 404 }
-      );
-    }
+    // CRITICAL: Use atomic findOneAndUpdate to prevent race conditions
+    // Only update if status is 'pending' AND isWalletCredited is not true
+    const transaction = await Transaction.findOneAndUpdate(
+      { 
+        _id: transactionId, 
+        type: 'deposit',
+        status: 'pending',
+        isWalletCredited: { $ne: true }  // Must not be already credited
+      },
+      { 
+        $set: { 
+          status: 'completed',
+          isWalletCredited: true,
+          processedBy: admin.id,
+          processedAt: new Date(),
+          adminNote: adminNote || '',
+          updatedAt: new Date()
+        }
+      },
+      { new: true }
+    );
 
-    if (transaction.status !== 'pending') {
+    if (!transaction) {
+      // Check if transaction exists but was already processed
+      const existingTx = await Transaction.findById(transactionId);
+      if (!existingTx) {
+        return NextResponse.json(
+          { error: 'Deposit transaction not found' },
+          { status: 404 }
+        );
+      }
+      if (existingTx.status !== 'pending') {
+        return NextResponse.json(
+          { error: `Transaction already ${existingTx.status}. Cannot process again.` },
+          { status: 400 }
+        );
+      }
+      if (existingTx.isWalletCredited === true) {
+        return NextResponse.json(
+          { error: 'Wallet already credited for this transaction. Duplicate credit prevented.' },
+          { status: 400 }
+        );
+      }
       return NextResponse.json(
-        { error: 'Transaction already processed' },
+        { error: 'Transaction cannot be processed' },
         { status: 400 }
       );
     }
 
-    // Update wallet balance - Credit INR amount
-    const wallet = await Wallet.findOne({ userId: transaction.userId });
-    if (!wallet) {
+    // CRITICAL: Atomic wallet update with conditions
+    const walletUpdate = await Wallet.findOneAndUpdate(
+      { userId: transaction.userId },
+      { 
+        $inc: { 
+          inrTotalBalance: transaction.inrAmount,
+          inrAvailableBalance: transaction.inrAmount
+        },
+        $set: { updatedAt: new Date() }
+      },
+      { new: true }
+    );
+
+    if (!walletUpdate) {
+      // Rollback transaction status if wallet update fails
+      await Transaction.findByIdAndUpdate(transactionId, {
+        status: 'pending',
+        isWalletCredited: false,
+        processedBy: null,
+        processedAt: null
+      });
       return NextResponse.json(
-        { error: 'Wallet not found' },
+        { error: 'Wallet not found. Transaction rolled back.' },
         { status: 404 }
       );
     }
 
-    // Credit INR amount (Net USDT × Conversion Rate)
-    wallet.inrTotalBalance += transaction.inrAmount;
-    wallet.inrAvailableBalance += transaction.inrAmount;
-    wallet.updatedAt = new Date();
-    await wallet.save();
-
-    // Update transaction
-    transaction.status = 'completed';
-    transaction.processedBy = admin.id;
-    transaction.processedAt = new Date();
-    transaction.adminNote = adminNote || '';
-    transaction.updatedAt = new Date();
-    await transaction.save();
-
-    // Process Referral Commission
+    // Process Referral Commission (only if not already processed)
     const depositUser = await User.findById(transaction.userId);
     if (depositUser?.referredBy) {
-      const settings = await Settings.findOne();
-      const referralSettings = settings?.referral || { enabled: true, commissionType: 'percentage', commissionValue: 5 };
-      
-      if (referralSettings.enabled) {
-        const referrer = await User.findById(depositUser.referredBy);
-        if (referrer) {
-          // Calculate commission based on credited INR amount
-          let commissionAmount = 0;
-          if (referralSettings.commissionType === 'percentage') {
-            commissionAmount = (transaction.inrAmount * referralSettings.commissionValue) / 100;
-          } else {
-            commissionAmount = referralSettings.commissionValue;
-          }
-          
-          // Round to 2 decimals
-          commissionAmount = Math.round(commissionAmount * 100) / 100;
-          
-          if (commissionAmount > 0) {
-            // Update referrer's balance
-            referrer.totalReferralEarnings += commissionAmount;
-            referrer.referralBalance += commissionAmount;
-            await referrer.save();
+      // Check if referral bonus already exists for this transaction
+      const existingBonus = await Transaction.findOne({
+        sourceTransactionId: transaction._id,
+        type: 'referral_bonus'
+      });
+
+      if (!existingBonus) {
+        const settings = await Settings.findOne();
+        const referralSettings = settings?.referral || { enabled: true, commissionType: 'percentage', commissionValue: 5 };
+        
+        if (referralSettings.enabled) {
+          const referrer = await User.findById(depositUser.referredBy);
+          if (referrer) {
+            // Calculate commission based on credited INR amount
+            let commissionAmount = 0;
+            if (referralSettings.commissionType === 'percentage') {
+              commissionAmount = (transaction.inrAmount * referralSettings.commissionValue) / 100;
+            } else {
+              commissionAmount = referralSettings.commissionValue;
+            }
             
-            // Create referral bonus transaction
-            await Transaction.create({
-              transactionId: generateTransactionId('referral'),
-              userId: referrer._id,
-              type: 'referral_bonus',
-              inrAmount: commissionAmount,
-              status: 'completed',
-              sourceUserId: depositUser._id,
-              sourceTransactionId: transaction._id,
-              referralCommissionRate: referralSettings.commissionValue,
-              processedAt: new Date()
-            });
+            // Round to 2 decimals
+            commissionAmount = Math.round(commissionAmount * 100) / 100;
+            
+            if (commissionAmount > 0) {
+              // Update referrer's balance atomically
+              await User.findByIdAndUpdate(referrer._id, {
+                $inc: {
+                  totalReferralEarnings: commissionAmount,
+                  referralBalance: commissionAmount
+                }
+              });
+              
+              // Create referral bonus transaction
+              await Transaction.create({
+                transactionId: generateTransactionId('referral'),
+                userId: referrer._id,
+                type: 'referral_bonus',
+                inrAmount: commissionAmount,
+                status: 'completed',
+                sourceUserId: depositUser._id,
+                sourceTransactionId: transaction._id,
+                referralCommissionRate: referralSettings.commissionValue,
+                processedAt: new Date()
+              });
+            }
           }
         }
       }
