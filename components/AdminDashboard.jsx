@@ -133,7 +133,7 @@ export default function AdminDashboard() {
     const Icon = config.icon;
     return (
       <Badge className={`${config.color} border`}>
-        <Icon className=\"w-3 h-3 mr-1\" />
+        <Icon className="w-3 h-3 mr-1" />
         {status.toUpperCase()}
       </Badge>
     );
