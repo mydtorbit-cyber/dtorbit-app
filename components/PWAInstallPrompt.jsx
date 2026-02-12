@@ -11,19 +11,6 @@ export default function PWAInstallPrompt() {
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
 
   useEffect(() => {
-    // SERVICE WORKER DISABLED FOR PRODUCTION STABILITY
-    // TODO: Re-enable after login flow is stable
-    
-    // Unregister any existing service workers
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then((registrations) => {
-        for (const registration of registrations) {
-          registration.unregister();
-          console.log('[PWA] Unregistered service worker for stability');
-        }
-      });
-    }
-
     // Check if already installed
     if (window.matchMedia('(display-mode: standalone)').matches) {
       setIsInstalled(true);
@@ -34,10 +21,61 @@ export default function PWAInstallPrompt() {
     const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
     setIsIOS(isIOSDevice);
 
-    // SERVICE WORKER REGISTRATION DISABLED
-    // if ('serviceWorker' in navigator && typeof window !== 'undefined') {
-    //   ... registration code disabled ...
-    // }
+    // Register service worker with production-safe configuration
+    const registerServiceWorker = async () => {
+      if (!('serviceWorker' in navigator)) {
+        console.log('[PWA] Service workers not supported');
+        return;
+      }
+
+      try {
+        // First, clear any old/broken service workers
+        const existingRegistrations = await navigator.serviceWorker.getRegistrations();
+        for (const registration of existingRegistrations) {
+          // Check if it's an old version
+          if (registration.active) {
+            const swUrl = registration.active.scriptURL;
+            if (swUrl && !swUrl.includes('dtorbit-v2')) {
+              console.log('[PWA] Removing old service worker');
+              await registration.unregister();
+            }
+          }
+        }
+
+        // Register new service worker
+        const registration = await navigator.serviceWorker.register('/sw.js', {
+          scope: '/',
+          updateViaCache: 'none'
+        });
+
+        console.log('[PWA] Service worker registered:', registration.scope);
+
+        // Handle updates
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          if (newWorker) {
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                console.log('[PWA] New version available');
+                // Optionally notify user about update
+              }
+            });
+          }
+        });
+
+      } catch (error) {
+        // Log error but don't break the app
+        console.warn('[PWA] Service worker registration failed:', error.message);
+        // App continues to work without SW
+      }
+    };
+
+    // Register after page is fully loaded
+    if (document.readyState === 'complete') {
+      registerServiceWorker();
+    } else {
+      window.addEventListener('load', registerServiceWorker, { once: true });
+    }
 
     // Listen for beforeinstallprompt
     const handleBeforeInstall = (e) => {
