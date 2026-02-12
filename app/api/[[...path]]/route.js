@@ -984,11 +984,11 @@ async function handleRejectWithdrawal(request, transactionId) {
       );
     }
 
-    // Return amount to available balance
+    // Return amount to available balance (INR)
     const wallet = await Wallet.findOne({ userId: transaction.userId });
     if (wallet) {
-      wallet.lockedBalance -= transaction.amount;
-      wallet.availableBalance += transaction.amount;
+      wallet.inrLockedBalance -= transaction.inrAmount;
+      wallet.inrAvailableBalance += transaction.inrAmount;
       wallet.updatedAt = new Date();
       await wallet.save();
     }
