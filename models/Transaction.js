@@ -125,6 +125,7 @@ const transactionSchema = new mongoose.Schema({
 transactionSchema.index({ userId: 1, createdAt: -1 });
 transactionSchema.index({ status: 1 });
 transactionSchema.index({ type: 1 });
-transactionSchema.index({ transactionHash: 1 }, { sparse: true, unique: true });
+// transactionHash already has sparse:true in schema field definition
+// transactionSchema.index({ transactionHash: 1 }, { sparse: true, unique: true });
 
 export default mongoose.models.Transaction || mongoose.model('Transaction', transactionSchema);
