@@ -327,6 +327,28 @@ export default function WalletPage({ onNavigate }) {
                     </div>
                   )}
                   
+                  {/* Payment Proof for Completed Withdrawals */}
+                  {tx.type === 'withdrawal' && tx.status === 'completed' && tx.paymentProof && (
+                    <div className="mt-3 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
+                      <p className="text-xs text-green-400 font-medium mb-2 flex items-center gap-1">
+                        <CheckCircle className="w-3 h-3" />
+                        Payment Proof Available
+                      </p>
+                      <button 
+                        onClick={() => window.open(tx.paymentProof, '_blank')}
+                        className="text-xs text-green-400 underline hover:text-green-300 flex items-center gap-1"
+                      >
+                        <Eye className="w-3 h-3" />
+                        View Payment Screenshot
+                      </button>
+                      {tx.paymentProofUploadedAt && (
+                        <p className="text-xs text-slate-500 mt-1">
+                          Uploaded: {new Date(tx.paymentProofUploadedAt).toLocaleString('en-IN')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  
                   {/* Admin Note */}
                   {tx.adminNote && (
                     <div className="mt-3 p-3 bg-blue-500/10 border border-blue-500/20 rounded-lg">
