@@ -219,27 +219,33 @@ backend:
 
   - task: "Bulk user import from CSV"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/app/api/[[...path]]/route.js"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "POST /api/admin/bulk-import accepts CSV file with user data, only imports approved users, generates temp passwords, sets forcePasswordChange=true, creates wallets, sends welcome emails via Resend"
+      - working: true
+        agent: "testing"
+        comment: "✅ All bulk import tests passed: CSV parsing works correctly, only approved users imported (2/4), duplicate handling works (skips existing users), response structure correct with all required fields (total, created, skipped, users array with email and referralCode)"
 
   - task: "Migration statistics API"
     implemented: true
-    working: "NA"
+    working: true
     file: "/app/app/api/[[...path]]/route.js"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/admin/migration/stats returns totalMigrated, pendingPasswordChange, completedMigration, and byStatus breakdown for migrated users"
+      - working: true
+        agent: "testing"
+        comment: "✅ Migration stats API working perfectly: Returns correct structure with totalMigrated=2, pendingPasswordChange=2, completedMigration=0, byStatus breakdown. All expected fields present and accurate."
 
 frontend:
   - task: "Signup form with referral code field"
