@@ -2353,6 +2353,8 @@ export async function GET(request, { params }) {
     } else if (path.startsWith('admin/user/') && path.endsWith('/transactions')) {
       const userId = path.split('/')[2];
       return handleGetUserTransactions(request, userId);
+    } else if (path === 'admin/migration/stats') {
+      return handleGetMigrationStats(request);
     }
 
     return NextResponse.json(
