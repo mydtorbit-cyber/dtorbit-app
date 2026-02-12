@@ -1020,19 +1020,19 @@ async function handleGetAdminStats(request) {
     const pendingDeposits = await Transaction.countDocuments({ type: 'deposit', status: 'pending' });
     const pendingWithdrawals = await Transaction.countDocuments({ type: 'withdrawal', status: 'pending' });
     
-    const completedDeposits = await Transaction.find({ type: 'deposit', status: 'completed' });
-    const completedWithdrawals = await Transaction.find({ type: 'withdrawal', status: 'completed' });
+    // Use aggregation pipeline for efficient calculation
+    const depositStats = await Transaction.aggregate([
+      { $match: { type: 'deposit', status: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+    ]);
+    
+    const withdrawalStats = await Transaction.aggregate([
+      { $match: { type: 'withdrawal', status: 'completed' } },
+      { $group: { _id: null, total: { $sum: '$amount' }, count: { $sum: 1 } } }
+    ]);
 
-    let totalDepositAmount = 0;
-    let totalWithdrawalAmount = 0;
-
-    completedDeposits.forEach(tx => {
-      totalDepositAmount += tx.amount;
-    });
-
-    completedWithdrawals.forEach(tx => {
-      totalWithdrawalAmount += tx.amount;
-    });
+    const totalDepositAmount = depositStats[0]?.total || 0;
+    const totalWithdrawalAmount = withdrawalStats[0]?.total || 0;
 
     const totalUsers = await User.countDocuments({ role: 'user' });
     const totalWalletBalance = await Wallet.aggregate([
