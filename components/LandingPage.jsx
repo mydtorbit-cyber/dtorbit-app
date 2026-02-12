@@ -403,7 +403,7 @@ export default function LandingPage({ onLogin, onRegister }) {
           <button 
             onClick={onRegister}
             className="
-              w-full h-13 bg-gradient-to-r from-cyan-500 to-blue-500 
+              w-full h-[52px] bg-gradient-to-r from-cyan-500 to-blue-500 
               text-white text-base font-semibold
               rounded-full shadow-lg shadow-cyan-500/20
               flex items-center justify-center gap-2
