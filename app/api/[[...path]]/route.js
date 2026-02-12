@@ -8,6 +8,12 @@ import Settings from '@/models/Settings';
 import AdminLog from '@/models/AdminLog';
 import { generateToken, requireAuth, requireAdmin } from '@/lib/auth';
 import { saveUploadedFile, validateFileUpload } from '@/lib/upload';
+import { Resend } from 'resend';
+import Papa from 'papaparse';
+import bcrypt from 'bcryptjs';
+
+// Initialize Resend
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
 // Helper to generate transaction ID
 function generateTransactionId(type) {
@@ -15,6 +21,16 @@ function generateTransactionId(type) {
   const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
   const prefix = type === 'deposit' ? 'DEP' : 'WTH';
   return `${prefix}${timestamp}${random}`;
+}
+
+// Helper to generate secure temporary password
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let password = '';
+  for (let i = 0; i < 10; i++) {
+    password += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return password + '!1'; // Add special char and number for strength
 }
 
 // Helper to log admin actions
