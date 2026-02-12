@@ -131,6 +131,27 @@ export default function AuthScreen({ onLoginSuccess }) {
                   </button>
                 </div>
               </div>
+              
+              {/* Referral Code - Only show during signup */}
+              {isSignup && (
+                <div>
+                  <Label className="text-slate-300 text-sm flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-green-400" />
+                    Referral Code (Optional)
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="Enter referral code e.g. DTOABC123"
+                    value={referralCode}
+                    onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                    maxLength={9}
+                    autoComplete="off"
+                    className="bg-slate-800 border-slate-700 text-white h-12 text-base rounded-xl focus:border-green-500 focus:ring-green-500 uppercase tracking-wider"
+                  />
+                  <p className="text-xs text-slate-500 mt-1">Have a friend's code? Get bonus on their deposits!</p>
+                </div>
+              )}
+              
               <Button
                 type="submit"
                 disabled={loading}
