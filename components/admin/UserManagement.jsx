@@ -1,18 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { 
-  Search, RefreshCw, User, Mail, Calendar, Gift, Wallet,
-  ArrowDownCircle, ArrowUpCircle, Plus, Minus, Lock, Unlock,
-  Key, Eye, ChevronLeft, Loader2, Clock, CheckCircle, XCircle,
-  Users as UsersIcon
+  Search, RefreshCw, User, Calendar, Gift, Wallet,
+  ArrowDownCircle, ArrowUpCircle, Plus, Minus, Lock,
+  Key, ChevronLeft, Loader2, Clock, CheckCircle, XCircle,
+  Users as UsersIcon, X, ChevronRight, AlertTriangle, Ban
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -24,8 +23,8 @@ export default function UserManagement({ getAuthHeaders }) {
   const [userTransactions, setUserTransactions] = useState([]);
   const [loadingTx, setLoadingTx] = useState(false);
 
-  // Action dialog states
-  const [actionDialog, setActionDialog] = useState({ open: false, type: '', amount: '', reason: '' });
+  // Action sheet states
+  const [actionSheet, setActionSheet] = useState({ open: false, type: '', amount: '', reason: '' });
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
@@ -72,8 +71,8 @@ export default function UserManagement({ getAuthHeaders }) {
   };
 
   const handleAction = async () => {
-    if (!actionDialog.reason.trim()) {
-      toast.error('Reason is required for all actions');
+    if (!actionSheet.reason.trim()) {
+      toast.error('Reason is required');
       return;
     }
 
@@ -84,18 +83,18 @@ export default function UserManagement({ getAuthHeaders }) {
         headers: getAuthHeaders(),
         body: JSON.stringify({
           userId: selectedUser._id,
-          action: actionDialog.type,
-          amount: parseFloat(actionDialog.amount) || 0,
-          reason: actionDialog.reason
+          action: actionSheet.type,
+          amount: parseFloat(actionSheet.amount) || 0,
+          reason: actionSheet.reason
         })
       });
 
       const data = await response.json();
 
       if (response.ok) {
-        toast.success(data.message || 'Action completed successfully');
-        setActionDialog({ open: false, type: '', amount: '', reason: '' });
-        // Refresh user data
+        toast.success(data.message || 'Action completed!');
+        setActionSheet({ open: false, type: '', amount: '', reason: '' });
+        
         const updatedUsers = await fetch('/api/admin/users', { headers: getAuthHeaders() });
         const userData = await updatedUsers.json();
         setUsers(userData.users || []);
@@ -115,7 +114,7 @@ export default function UserManagement({ getAuthHeaders }) {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: 'INR',
-      minimumFractionDigits: 2
+      minimumFractionDigits: 0
     }).format(amount || 0);
   };
 
@@ -126,194 +125,169 @@ export default function UserManagement({ getAuthHeaders }) {
 
   const getStatusBadge = (status) => {
     const configs = {
-      pending: { color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: Clock },
-      completed: { color: 'bg-green-500/10 text-green-400 border-green-500/20', icon: CheckCircle },
-      rejected: { color: 'bg-red-500/10 text-red-400 border-red-500/20', icon: XCircle }
+      pending: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/30' },
+      completed: { bg: 'bg-green-500/10', text: 'text-green-400', border: 'border-green-500/30' },
+      rejected: { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/30' }
     };
     const config = configs[status] || configs.pending;
-    const Icon = config.icon;
     return (
-      <Badge className={`${config.color} border text-xs`}>
-        <Icon className="w-3 h-3 mr-1" />
+      <Badge className={`${config.bg} ${config.text} ${config.border} border text-xs`}>
         {status?.toUpperCase()}
       </Badge>
     );
   };
 
-  // User List View
+  const actionTypes = [
+    { type: 'add_balance', label: 'Add Balance', icon: Plus, color: 'bg-green-500', needsAmount: true },
+    { type: 'deduct_balance', label: 'Deduct Balance', icon: Minus, color: 'bg-red-500', needsAmount: true },
+    { type: 'add_bonus', label: 'Add Bonus', icon: Gift, color: 'bg-purple-500', needsAmount: true },
+    { type: 'adjust_referral', label: 'Adjust Referral', icon: Wallet, color: 'bg-yellow-500', needsAmount: true },
+    { type: 'block_user', label: 'Block User', icon: Ban, color: 'bg-red-600', needsAmount: false },
+    { type: 'reset_password', label: 'Reset Password', icon: Key, color: 'bg-slate-600', needsAmount: false },
+  ];
+
+  // ===== USER LIST VIEW =====
   if (!selectedUser) {
     return (
-      <div className="space-y-6">
-        {/* Search & Actions */}
-        <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-            <Input
-              placeholder="Search by email or referral code..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 bg-slate-800/50 border-slate-700 text-white"
-            />
-          </div>
-          <Button onClick={fetchUsers} variant="outline" className="border-slate-700">
-            <RefreshCw className={`w-4 h-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+      <div className="space-y-4">
+        {/* Search */}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+          <Input
+            placeholder="Search by email or referral code..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-12 h-12 bg-slate-800/50 border-slate-700 text-white rounded-2xl"
+          />
         </div>
 
-        {/* Users Table */}
-        <Card className="bg-[#0f1419] border-slate-800/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-white text-base flex items-center gap-2">
-              <UsersIcon className="w-5 h-5 text-blue-400" />
-              User Management ({filteredUsers.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
-              </div>
-            ) : filteredUsers.length === 0 ? (
-              <div className="text-center py-12 text-slate-400">
-                <UsersIcon className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No users found</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-slate-800">
-                      <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase">User</th>
-                      <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase hidden sm:table-cell">Referral Code</th>
-                      <th className="text-left py-3 px-4 text-xs font-medium text-slate-500 uppercase hidden md:table-cell">Joined</th>
-                      <th className="text-right py-3 px-4 text-xs font-medium text-slate-500 uppercase">Balance</th>
-                      <th className="text-right py-3 px-4 text-xs font-medium text-slate-500 uppercase">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsers.map((user) => (
-                      <tr 
-                        key={user._id} 
-                        className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
-                      >
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center">
-                              <User className="w-4 h-4 text-white" />
-                            </div>
-                            <div>
-                              <p className="text-sm text-white font-medium">{user.email}</p>
-                              <p className="text-xs text-slate-500 sm:hidden">{user.referralCode}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 hidden sm:table-cell">
-                          <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/20 font-mono">
-                            {user.referralCode}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4 text-sm text-slate-400 hidden md:table-cell">
-                          {new Date(user.createdAt).toLocaleDateString('en-IN')}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <p className="text-sm text-cyan-400 font-bold">
-                            {formatCurrency(user.wallet?.inrTotalBalance || 0)}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <Button 
-                            size="sm" 
-                            onClick={() => handleSelectUser(user)}
-                            className="bg-slate-700 hover:bg-slate-600"
-                          >
-                            <Eye className="w-4 h-4 mr-1" />
-                            View
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        {/* Refresh & Stats */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <UsersIcon className="w-5 h-5 text-blue-400" />
+            <span className="text-sm text-slate-400">{filteredUsers.length} users</span>
+          </div>
+          <button 
+            onClick={fetchUsers}
+            className="p-2.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white active:scale-95 transition-all"
+          >
+            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+
+        {/* User Cards */}
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-16">
+            <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
+            <p className="text-slate-500 mt-3">Loading users...</p>
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16">
+            <div className="p-4 bg-slate-800/50 rounded-full mb-4">
+              <UsersIcon className="w-10 h-10 text-slate-600" />
+            </div>
+            <p className="text-slate-400 font-medium">No users found</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filteredUsers.map((user) => (
+              <button
+                key={user._id}
+                onClick={() => handleSelectUser(user)}
+                className="w-full p-4 bg-slate-900/50 border border-slate-800 rounded-2xl text-left transition-all active:scale-[0.98] hover:border-slate-700"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center flex-shrink-0">
+                    <User className="w-6 h-6 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-white font-medium truncate">{user.email}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs font-mono">
+                        {user.referralCode}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-bold text-cyan-400">
+                      {formatCurrency(user.wallet?.inrTotalBalance || 0)}
+                    </p>
+                    <ChevronRight className="w-4 h-4 text-slate-600 ml-auto mt-1" />
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
 
-  // User Detail View
+  // ===== USER DETAIL VIEW =====
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Back Button */}
-      <Button 
+      <button 
         onClick={() => setSelectedUser(null)} 
-        variant="ghost" 
-        className="text-slate-400 hover:text-white"
+        className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
       >
-        <ChevronLeft className="w-4 h-4 mr-1" />
-        Back to Users
-      </Button>
+        <ChevronLeft className="w-5 h-5" />
+        <span>Back to Users</span>
+      </button>
 
-      {/* User Profile Header */}
-      <Card className="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border-blue-500/30">
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
-            <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center">
-              <User className="w-10 h-10 text-white" />
+      {/* User Profile Card */}
+      <Card className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-blue-500/30">
+        <CardContent className="p-5">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-2xl flex items-center justify-center">
+              <User className="w-8 h-8 text-white" />
             </div>
-            <div className="flex-1">
-              <h2 className="text-2xl font-bold text-white">{selectedUser.email}</h2>
-              <div className="flex flex-wrap gap-3 mt-2">
-                <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/20">
+            <div className="flex-1 min-w-0">
+              <p className="text-lg font-bold text-white truncate">{selectedUser.email}</p>
+              <div className="flex flex-wrap items-center gap-2 mt-2">
+                <Badge className="bg-purple-500/10 text-purple-400 border border-purple-500/20 text-xs">
                   <Gift className="w-3 h-3 mr-1" />
                   {selectedUser.referralCode}
                 </Badge>
-                <Badge className="bg-slate-700/50 text-slate-300">
+                <Badge className="bg-slate-700/50 text-slate-300 text-xs">
                   <Calendar className="w-3 h-3 mr-1" />
-                  Joined {new Date(selectedUser.createdAt).toLocaleDateString('en-IN')}
+                  {new Date(selectedUser.createdAt).toLocaleDateString('en-IN')}
                 </Badge>
-                {selectedUser.referredBy && (
-                  <Badge className="bg-green-500/10 text-green-400 border border-green-500/20">
-                    Referred User
-                  </Badge>
-                )}
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Wallet Balances */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-[#0f1419] border-slate-800/50">
-          <CardContent className="pt-4">
-            <p className="text-xs text-slate-500 uppercase">INR Total</p>
+      {/* Wallet Balances - 2x2 Grid */}
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="bg-slate-900/50 border-slate-800">
+          <CardContent className="p-4">
+            <p className="text-xs text-slate-500">Total Balance</p>
             <p className="text-xl font-bold text-white mt-1">
               {formatCurrency(selectedUser.wallet?.inrTotalBalance || 0)}
             </p>
           </CardContent>
         </Card>
-        <Card className="bg-[#0f1419] border-slate-800/50">
-          <CardContent className="pt-4">
-            <p className="text-xs text-slate-500 uppercase">INR Available</p>
+        <Card className="bg-slate-900/50 border-slate-800">
+          <CardContent className="p-4">
+            <p className="text-xs text-slate-500">Available</p>
             <p className="text-xl font-bold text-green-400 mt-1">
               {formatCurrency(selectedUser.wallet?.inrAvailableBalance || 0)}
             </p>
           </CardContent>
         </Card>
-        <Card className="bg-[#0f1419] border-slate-800/50">
-          <CardContent className="pt-4">
-            <p className="text-xs text-slate-500 uppercase">INR Locked</p>
+        <Card className="bg-slate-900/50 border-slate-800">
+          <CardContent className="p-4">
+            <p className="text-xs text-slate-500">Locked</p>
             <p className="text-xl font-bold text-yellow-400 mt-1">
               {formatCurrency(selectedUser.wallet?.inrLockedBalance || 0)}
             </p>
           </CardContent>
         </Card>
-        <Card className="bg-[#0f1419] border-slate-800/50">
-          <CardContent className="pt-4">
-            <p className="text-xs text-slate-500 uppercase">Referral Balance</p>
+        <Card className="bg-slate-900/50 border-slate-800">
+          <CardContent className="p-4">
+            <p className="text-xs text-slate-500">Referral</p>
             <p className="text-xl font-bold text-purple-400 mt-1">
               {formatCurrency(selectedUser.referralBalance || 0)}
             </p>
@@ -321,172 +295,175 @@ export default function UserManagement({ getAuthHeaders }) {
         </Card>
       </div>
 
-      {/* Admin Actions */}
-      <Card className="bg-[#0f1419] border-slate-800/50">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-white text-base">Admin Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'add_balance', amount: '', reason: '' })}
-              className="bg-green-600 hover:bg-green-700 h-auto py-3"
-            >
-              <div className="flex flex-col items-center">
-                <Plus className="w-5 h-5 mb-1" />
-                <span className="text-xs">Add Balance</span>
-              </div>
-            </Button>
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'deduct_balance', amount: '', reason: '' })}
-              className="bg-red-600 hover:bg-red-700 h-auto py-3"
-            >
-              <div className="flex flex-col items-center">
-                <Minus className="w-5 h-5 mb-1" />
-                <span className="text-xs">Deduct Balance</span>
-              </div>
-            </Button>
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'add_bonus', amount: '', reason: '' })}
-              className="bg-purple-600 hover:bg-purple-700 h-auto py-3"
-            >
-              <div className="flex flex-col items-center">
-                <Gift className="w-5 h-5 mb-1" />
-                <span className="text-xs">Add Bonus</span>
-              </div>
-            </Button>
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'adjust_referral', amount: '', reason: '' })}
-              className="bg-yellow-600 hover:bg-yellow-700 h-auto py-3"
-            >
-              <div className="flex flex-col items-center">
-                <Wallet className="w-5 h-5 mb-1" />
-                <span className="text-xs">Adjust Referral</span>
-              </div>
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-3 mt-3">
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'block_user', amount: '', reason: '' })}
-              variant="outline"
-              className="border-red-500/30 text-red-400 hover:bg-red-500/10 h-auto py-3"
-            >
-              <Lock className="w-4 h-4 mr-2" />
-              Block User
-            </Button>
-            <Button 
-              onClick={() => setActionDialog({ open: true, type: 'reset_password', amount: '', reason: '' })}
-              variant="outline"
-              className="border-slate-700 text-slate-300 hover:bg-slate-800 h-auto py-3"
-            >
-              <Key className="w-4 h-4 mr-2" />
-              Reset Password
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Admin Actions - Full Width Buttons */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Admin Actions</h3>
+        
+        <div className="grid grid-cols-2 gap-3">
+          {actionTypes.slice(0, 4).map((action) => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.type}
+                onClick={() => setActionSheet({ open: true, type: action.type, amount: '', reason: '' })}
+                className={`${action.color} p-4 rounded-2xl text-white font-medium active:scale-[0.98] transition-all flex flex-col items-center gap-2`}
+              >
+                <Icon className="w-6 h-6" />
+                <span className="text-sm">{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {actionTypes.slice(4).map((action) => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.type}
+                onClick={() => setActionSheet({ open: true, type: action.type, amount: '', reason: '' })}
+                className="bg-slate-800 p-4 rounded-2xl text-white font-medium active:scale-[0.98] transition-all flex items-center justify-center gap-2 border border-slate-700"
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-sm">{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Transaction History */}
-      <Card className="bg-[#0f1419] border-slate-800/50">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-white text-base">Transaction History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingTx ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="w-6 h-6 text-slate-400 animate-spin" />
-            </div>
-          ) : userTransactions.length === 0 ? (
-            <div className="text-center py-8 text-slate-400">No transactions found</div>
-          ) : (
-            <div className="space-y-3 max-h-[400px] overflow-y-auto">
-              {userTransactions.map((tx) => (
-                <div 
-                  key={tx._id}
-                  className="flex items-center justify-between p-3 bg-slate-800/30 rounded-lg"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${
-                      tx.type === 'deposit' ? 'bg-green-500/10 text-green-400' :
-                      tx.type === 'withdrawal' ? 'bg-red-500/10 text-red-400' :
-                      'bg-purple-500/10 text-purple-400'
-                    }`}>
-                      {tx.type === 'deposit' ? <ArrowDownCircle className="w-4 h-4" /> :
-                       tx.type === 'withdrawal' ? <ArrowUpCircle className="w-4 h-4" /> :
-                       <Gift className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <p className="text-sm text-white capitalize">{tx.type?.replace('_', ' ')}</p>
-                      <p className="text-xs text-slate-500">{tx.transactionId}</p>
-                    </div>
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Transaction History</h3>
+        
+        {loadingTx ? (
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 text-slate-400 animate-spin" />
+          </div>
+        ) : userTransactions.length === 0 ? (
+          <div className="text-center py-8 text-slate-500">No transactions found</div>
+        ) : (
+          <div className="space-y-2">
+            {userTransactions.slice(0, 10).map((tx) => (
+              <div 
+                key={tx._id}
+                className="flex items-center justify-between p-3 bg-slate-900/50 border border-slate-800 rounded-xl"
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-xl ${
+                    tx.type === 'deposit' ? 'bg-green-500/10 text-green-400' :
+                    tx.type === 'withdrawal' ? 'bg-red-500/10 text-red-400' :
+                    'bg-purple-500/10 text-purple-400'
+                  }`}>
+                    {tx.type === 'deposit' ? <ArrowDownCircle className="w-4 h-4" /> :
+                     tx.type === 'withdrawal' ? <ArrowUpCircle className="w-4 h-4" /> :
+                     <Gift className="w-4 h-4" />}
                   </div>
-                  <div className="text-right">
-                    <p className={`font-bold ${
-                      tx.type === 'deposit' || tx.type === 'referral_bonus' ? 'text-green-400' : 'text-red-400'
-                    }`}>
-                      {tx.type === 'deposit' || tx.type === 'referral_bonus' ? '+' : '-'}
-                      {formatCurrency(tx.inrAmount)}
+                  <div>
+                    <p className="text-sm text-white capitalize">{tx.type?.replace('_', ' ')}</p>
+                    <p className="text-xs text-slate-500">
+                      {new Date(tx.createdAt).toLocaleDateString('en-IN')}
                     </p>
-                    {getStatusBadge(tx.status)}
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Action Dialog */}
-      <Dialog open={actionDialog.open} onOpenChange={(open) => !open && setActionDialog({ ...actionDialog, open: false })}>
-        <DialogContent className="bg-slate-900 border-slate-800">
-          <DialogHeader>
-            <DialogTitle className="text-white capitalize">
-              {actionDialog.type?.replace('_', ' ')}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            {['add_balance', 'deduct_balance', 'add_bonus', 'adjust_referral'].includes(actionDialog.type) && (
-              <div>
-                <Label className="text-slate-300">Amount (INR)</Label>
-                <Input
-                  type="number"
-                  value={actionDialog.amount}
-                  onChange={(e) => setActionDialog({ ...actionDialog, amount: e.target.value })}
-                  className="bg-slate-800 border-slate-700 text-white"
-                  placeholder="Enter amount"
-                />
+                <div className="text-right">
+                  <p className={`font-bold ${
+                    tx.type === 'deposit' || tx.type === 'referral_bonus' ? 'text-green-400' : 'text-red-400'
+                  }`}>
+                    {tx.type === 'deposit' || tx.type === 'referral_bonus' ? '+' : '-'}
+                    {formatCurrency(tx.inrAmount)}
+                  </p>
+                  {getStatusBadge(tx.status)}
+                </div>
               </div>
-            )}
-            <div>
-              <Label className="text-slate-300">Reason (Required)</Label>
-              <Textarea
-                value={actionDialog.reason}
-                onChange={(e) => setActionDialog({ ...actionDialog, reason: e.target.value })}
-                className="bg-slate-800 border-slate-700 text-white"
-                placeholder="Enter reason for this action..."
-                rows={3}
-              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ===== ACTION BOTTOM SHEET ===== */}
+      {actionSheet.open && (
+        <>
+          <div 
+            className="fixed inset-0 bg-black/70 z-[60]"
+            onClick={() => setActionSheet({ ...actionSheet, open: false })}
+          />
+          
+          <div className="fixed bottom-0 left-0 right-0 z-[70] bg-[#0f1419] border-t border-slate-800 rounded-t-3xl max-h-[80vh] overflow-y-auto safe-area-bottom animate-slideUp">
+            <div className="p-4">
+              {/* Handle */}
+              <div className="w-10 h-1 bg-slate-700 rounded-full mx-auto mb-4" />
+
+              {/* Header */}
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-white capitalize">
+                  {actionSheet.type?.replace('_', ' ')}
+                </h3>
+                <button 
+                  onClick={() => setActionSheet({ ...actionSheet, open: false })}
+                  className="p-2 rounded-xl bg-slate-800 text-slate-400"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Warning */}
+              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 mb-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm text-yellow-400 font-semibold">Admin Action</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      This action will be logged and cannot be undone. Make sure you have verified the details.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Form */}
+              <div className="space-y-4">
+                {actionTypes.find(a => a.type === actionSheet.type)?.needsAmount && (
+                  <div className="space-y-2">
+                    <Label className="text-slate-300">Amount (INR)</Label>
+                    <Input
+                      type="number"
+                      value={actionSheet.amount}
+                      onChange={(e) => setActionSheet({ ...actionSheet, amount: e.target.value })}
+                      className="h-12 bg-slate-800 border-slate-700 text-white rounded-xl text-lg"
+                      placeholder="Enter amount"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label className="text-slate-300">Reason (Required)</Label>
+                  <Textarea
+                    value={actionSheet.reason}
+                    onChange={(e) => setActionSheet({ ...actionSheet, reason: e.target.value })}
+                    className="bg-slate-800 border-slate-700 text-white rounded-xl min-h-[100px]"
+                    placeholder="Enter reason for this action..."
+                  />
+                </div>
+
+                <Button
+                  onClick={handleAction}
+                  disabled={actionLoading || !actionSheet.reason.trim()}
+                  className="w-full h-14 bg-orange-500 hover:bg-orange-600 text-white text-lg font-semibold rounded-2xl disabled:opacity-50"
+                >
+                  {actionLoading ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <>
+                      <CheckCircle className="w-5 h-5 mr-2" />
+                      Confirm Action
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button 
-              variant="ghost" 
-              onClick={() => setActionDialog({ ...actionDialog, open: false })}
-              className="text-slate-400"
-            >
-              Cancel
-            </Button>
-            <Button 
-              onClick={handleAction}
-              disabled={actionLoading || !actionDialog.reason.trim()}
-              className="bg-orange-500 hover:bg-orange-600"
-            >
-              {actionLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Confirm
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        </>
+      )}
     </div>
   );
 }
