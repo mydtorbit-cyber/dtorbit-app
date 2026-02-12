@@ -1008,6 +1008,46 @@ async function handleGetSettings(request) {
   }
 }
 
+// Admin: Get full settings including referral and fee config
+async function handleGetFullSettings(request) {
+  try {
+    await connectDB();
+    requireAdmin(request);
+    
+    let settings = await Settings.findOne();
+    if (!settings) {
+      settings = await Settings.create({
+        usdtBuyRate: 92.5,
+        maxOrderLimit: 50000,
+        minWithdrawal: 10,
+        maxWithdrawal: 10000,
+        walletAddresses: { TRC20: '', BEP20: '' },
+        depositFee: { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 },
+        referral: { enabled: true, commissionType: 'percentage', commissionValue: 5, minWithdrawal: 100 }
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      settings: {
+        usdtBuyRate: settings.usdtBuyRate,
+        maxOrderLimit: settings.maxOrderLimit,
+        minWithdrawal: settings.minWithdrawal || 10,
+        maxWithdrawal: settings.maxWithdrawal || 10000,
+        walletAddresses: settings.walletAddresses,
+        depositFee: settings.depositFee || { enabled: true, threshold: 500, feeAmount: 1.5, minDeposit: 2 },
+        referral: settings.referral || { enabled: true, commissionType: 'percentage', commissionValue: 5, minWithdrawal: 100 }
+      }
+    });
+  } catch (error) {
+    console.error('Get full settings error:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch settings' },
+      { status: 500 }
+    );
+  }
+}
+
 async function handleUpdateSettings(request) {
   try {
     await connectDB();
