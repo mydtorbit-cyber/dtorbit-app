@@ -91,15 +91,29 @@ export default function AdminDashboard() {
 
   const fetchSettings = async () => {
     try {
-      const response = await fetch('/api/settings');
+      const token = localStorage.getItem('token');
+      const response = await fetch('/api/admin/settings/full', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
       if (response.ok) {
         const data = await response.json();
-        setSettings(data.settings);
-        setUsdtBuyRate(data.settings.usdtBuyRate);
-        setMinWithdrawal(data.settings.minWithdrawal);
-        setMaxWithdrawal(data.settings.maxWithdrawal);
-        setTrc20Wallet(data.settings.walletAddresses.TRC20);
-        setBep20Wallet(data.settings.walletAddresses.BEP20);
+        const s = data.settings;
+        setSettings(s);
+        setUsdtBuyRate(s.usdtBuyRate);
+        setMinWithdrawal(s.minWithdrawal);
+        setMaxWithdrawal(s.maxWithdrawal);
+        setTrc20Wallet(s.walletAddresses?.TRC20 || '');
+        setBep20Wallet(s.walletAddresses?.BEP20 || '');
+        // Referral settings
+        setReferralEnabled(s.referral?.enabled ?? true);
+        setReferralCommissionType(s.referral?.commissionType || 'percentage');
+        setReferralCommissionValue(s.referral?.commissionValue?.toString() || '5');
+        setReferralMinWithdrawal(s.referral?.minWithdrawal?.toString() || '100');
+        // Deposit fee settings
+        setDepositFeeEnabled(s.depositFee?.enabled ?? true);
+        setDepositFeeThreshold(s.depositFee?.threshold?.toString() || '500');
+        setDepositFeeAmount(s.depositFee?.feeAmount?.toString() || '1.5');
+        setDepositMinAmount(s.depositFee?.minDeposit?.toString() || '2');
       }
     } catch (error) {
       toast.error('Failed to load settings');
